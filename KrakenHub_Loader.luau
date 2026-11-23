@@ -8,9 +8,10 @@ local KEY_FILE = "KrakenHub_Key.txt"
 -- 🗺️ Game Map Router (Auto-detect PlaceId / GameId)
 local GAME_MAPS = {
     [104549080643413] = "https://raw.githubusercontent.com/armongzx56-design/KrakenHub/main/mahanakhon-racing.luau", -- MAHANAKHON RACING
-    [84448037861644]  = "https://raw.githubusercontent.com/armongzx56-design/KrakenHub/main/urban-reload.luau",      -- Urban Reload
+    [84448037861644]  = "https://raw.githubusercontent.com/armongzx56-design/KrakenHub/main/urban-reload-protected.luau", -- Urban Reload
     [17300701837]     = "https://raw.githubusercontent.com/armongzx56-design/KrakenHub/main/sailueatarchiwa_cheat.luau", -- สายเลือดอาชีวะ
     [131481383443764] = "https://raw.githubusercontent.com/armongzx56-design/KrakenHub/main/sailueatarchiwa_cheat.luau", -- สายเลือดอาชีวะ Mixue
+    [78884249003161]  = "https://raw.githubusercontent.com/armongzx56-design/KrakenHub/main/voxel-wars.luau",       -- Voxel Wars
 }
 
 local function GetScriptUrlForGame()
@@ -23,6 +24,9 @@ local function GetScriptUrlForGame()
     end
     if game.GameId == 8879733500 then
         return GAME_MAPS[131481383443764]
+    end
+    if game.GameId == 10773416193 then
+        return GAME_MAPS[78884249003161]
     end
     -- Default fallback
     return "https://raw.githubusercontent.com/armongzx56-design/KrakenHub/main/sailueatarchiwa_cheat.luau"
