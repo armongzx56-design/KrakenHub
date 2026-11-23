@@ -1,18 +1,21 @@
 const fs = require('fs');
 const path = require('path');
 
-const rootSrc = 'd:\\roblox-script\\urban-reload.luau';
-const repoDir = 'd:\\roblox-script\\KrakenHub\\KrakenHub-main';
+const repoDir = __dirname;
 const repoSrc = path.join(repoDir, 'urban-reload.luau');
 const repoOut = path.join(repoDir, 'urban-reload-protected.luau');
 
-console.log('[1/3] Syncing latest urban-reload.luau to repository...');
-fs.copyFileSync(rootSrc, repoSrc);
+if (!fs.existsSync(repoSrc)) {
+    console.error('[Error] Source file not found: ' + repoSrc);
+    process.exit(1);
+}
+
+console.log('[1/3] Reading latest urban-reload.luau from repository...');
 const rawCode = fs.readFileSync(repoSrc);
 console.log(`Source size: ${rawCode.length.toLocaleString()} bytes`);
 
-const K1 = 193;
-const K2 = 206;
+const K1 = Math.floor(Math.random() * 200) + 25;
+const K2 = Math.floor(Math.random() * 200) + 25;
 const CHUNK_SIZE = 2400;
 
 const chunks = [];

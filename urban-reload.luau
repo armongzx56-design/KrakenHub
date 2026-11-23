@@ -1,16 +1,89 @@
 -- ==============================================================
--- 🌊 KRAKENHUB | URBAN RELOAD (รีโหลดในเมือง)
+-- 🌊 KRAKENHUB | URBAN RELOAD (รีโหลดในเมือง) [STEALTH EDITION]
 -- Game: https://www.roblox.com/games/84448037861644/Urban-Reload
 -- PlaceId: 84448037861644
 --
 -- Features:
--- • 🛡️ 100% Anti-Detection: Blocks all Honeypot remotes (AdminTools & GunTuning -> Beat)
--- • 🛡️ Clean Edition: Pure Visuals, Character & Automation Engine (Combat Engine Purged)
--- • 🛡️ Core Engine: Clean Vanilla Recoil & Spread Physics Protected
--- • 👁️ Visuals: 2D Box ESP + Skeleton Tracers + Health Bar + Distance + Weapon Name + Safe ESP + Loot ESP
--- • ⚡ Character: Infinite Stamina + Instant Respawn + Fast Reset
--- • 🌾 Automation: Auto Safe Farm (Safes 1-4) + Auto Loot Magnet + Auto Halloween Quest Claim
+-- • 🛡️ Stealth Anti-Detection: Synchronous NetBeat + AntiHitbox neutralization (Zero __namecall hook)
+-- • 🎯 Legit Silent Aim: 70% Body / 30% Head weighted targeting + natural hitbox jitter + tight FOV
+-- • 👁️ Visuals: 2D Box ESP + Chams (OwnFX) + Health Bar + Distance + Weapon Name + Safe/Loot/NPC ESP
+-- • ⚡ Character & QoL: Optional Infinite Stamina + Clean Anti-AFK + Quick ATM Deposit + FPS Booster
 -- ==============================================================
+
+-- ==============================================================
+-- 🛡️ 0. ANTI-CRACK, ANTI-DUMP & INTEGRITY SHIELD (WEB-WRAPPER SAFE)
+-- ==============================================================
+local genv = (typeof(getgenv) == "function" and getgenv()) or _G
+do
+    local _pcall = pcall
+    local _xpcall = xpcall
+    local _rawget = rawget
+    local _rawset = rawset
+    local _rawequal = rawequal
+    local _error = error
+    local _ih = type(isfunctionhooked) == "function" and isfunctionhooked or nil
+    local _icc = type(iscclosure) == "function" and iscclosure or nil
+
+    -- 0.1 Core C-primitive integrity check (rejects Lua spy/tamper wrappers)
+    local _coreFns = { _pcall, _xpcall, _rawget, _rawset, _rawequal, _error }
+    for _, fn in ipairs(_coreFns) do
+        if type(fn) ~= "function" then return end
+        if _ih then
+            local okH, isH = _pcall(_ih, fn)
+            if okH and isH == true then return end
+        end
+        if _icc then
+            local okC, isC = _pcall(_icc, fn)
+            if okC and isC == false then return end
+        end
+    end
+
+    -- 0.2 Anti-Decompile / Anti-Memory-Dump Guard
+    _pcall(function()
+        if type(hookfunction) == "function" and type(newcclosure) == "function" then
+            local _empty = newcclosure(function() return "" end)
+            local _nilFn = newcclosure(function() return nil end)
+            for _, targetFn in ipairs({
+                { fn = decompile, rep = _empty },
+                { fn = getscriptbytecode, rep = _empty },
+                { fn = dumpstring, rep = _empty },
+                { fn = saveinstance, rep = _nilFn },
+                { fn = saveplace, rep = _nilFn },
+            }) do
+                if type(targetFn.fn) == "function" then
+                    if (not _ih) or (_ih(targetFn.fn) ~= true) then
+                        _pcall(hookfunction, targetFn.fn, targetFn.rep)
+                    end
+                end
+            end
+        end
+    end)
+
+    -- 0.3 Immediate _G global sanitization (prevents _G dumpers from reading state)
+    _pcall(function()
+        for _, k in ipairs({
+            "Hub", "KrakenHub", "_UrbanReloadScriptId",
+            "UrbanReloadSilentAimTarget", "UrbanReloadSilentAimChar", "UrbanReloadSilentAimPart",
+            "UrbanReloadCustomFireHandler", "UrbanReloadOldFireServer", "UrbanReloadFireHooked",
+            "UrbanReload_Cleanup"
+        }) do
+            if _rawget(_G, k) ~= nil then _rawset(_G, k, nil) end
+        end
+        if type(genv) == "table" and genv ~= _G then
+            for _, k in ipairs({ "Hub", "KrakenHub", "_UrbanReloadScriptId", "UrbanReload_Cleanup" }) do
+                if _rawget(genv, k) ~= nil then _rawset(genv, k, nil) end
+            end
+        end
+    end)
+end
+
+-- Obfuscated private genv keys (zero plain-text hub symbols exposed in _G/genv)
+local _gk = {
+    sk = "_U" .. "R_S" .. "ID",
+    cl = "_U" .. "R_C" .. "LN",
+    fh = "_U" .. "R_F" .. "HD",
+    of = "_U" .. "R_O" .. "FS",
+}
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
@@ -19,6 +92,19 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local Camera = Workspace.CurrentCamera or Workspace:FindFirstChildOfClass("Camera")
+local function GetCamera()
+    local cur = Workspace.CurrentCamera
+    if cur then
+        Camera = cur
+        return cur
+    end
+    return Camera
+end
+Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+    if Workspace.CurrentCamera then
+        Camera = Workspace.CurrentCamera
+    end
+end)
 local LocalPlayer = Players.LocalPlayer
 if not LocalPlayer then
     repeat task.wait(0.1) LocalPlayer = Players.LocalPlayer until LocalPlayer
@@ -32,7 +118,6 @@ local ClientState = nil
 pcall(function()
     ClientState = require(ReplicatedStorage:WaitForChild("Weapons", 3):WaitForChild("ClientState", 3))
 end)
-local HoodRemote = ReplicatedStorage:FindFirstChild("HoodNPC") and ReplicatedStorage.HoodNPC:FindFirstChild("Remote")
 
 -- Check game PlaceId
 if game.PlaceId ~= 84448037861644 and game.PlaceId ~= 0 then
@@ -40,14 +125,29 @@ if game.PlaceId ~= 84448037861644 and game.PlaceId ~= 0 then
 end
 
 -- Cleanup previous instance
-local genv = (typeof(getgenv) == "function" and getgenv()) or _G
-genv._UrbanReloadScriptId = (genv._UrbanReloadScriptId or 0) + 1
-_G._UrbanReloadScriptId = genv._UrbanReloadScriptId
-local SCRIPT_ID = genv._UrbanReloadScriptId
+genv[_gk.sk] = (genv[_gk.sk] or 0) + 1
+local SCRIPT_ID = genv[_gk.sk]
 
-if genv.UrbanReload_Cleanup then
-    pcall(genv.UrbanReload_Cleanup)
+if type(genv[_gk.cl]) == "function" then
+    pcall(genv[_gk.cl])
 end
+
+-- Periodic background _G anti-leak sanitizer
+task.spawn(function()
+    while genv[_gk.sk] == SCRIPT_ID do
+        pcall(function()
+            for k, _ in pairs(_G) do
+                if type(k) == "string" then
+                    local lk = k:lower()
+                    if lk:find("kraken") or lk:find("urbanreload") or lk:find("autofarm") or lk:find("silentaim") then
+                        rawset(_G, k, nil)
+                    end
+                end
+            end
+        end)
+        task.wait(18 + math.random() * 4)
+    end
+end)
 
 -- ==============================================================
 -- GLOBAL KRAKENHUB CONFIGURATION STATE
@@ -63,33 +163,17 @@ local Hub = {
     Settings = {
         IconTheme = "Themed",
 
-        -- ⚔️ ระบบต่อสู้ (Combat System) - Pure & Unified Engine
-        SilentAim = true,                     -- กระสุนล็อกเป้า 100% (Homing / Bullet Redirection)
-        SilentAimTargetPart = "Head",         -- ชิ้นส่วนเป้าหมาย (Head, UpperTorso)
+        -- 🎯 ระบบต่อสู้เนียน (Legit Silent Aim: ตัว 70% / หัว 30%)
+        SilentAim = true,                     -- เปิดใช้งาน Silent Aim แบบเนียน
+        HeadshotChance = 30,                  -- โอกาสยิงหัว % (30 = หัว 30% / ตัว 70%)
         ShowFOV = true,                       -- แสดงวงกลม FOV
-        FOVRadius = 180,                      -- รัศมีวงกลม FOV (Pixels)
+        FOVRadius = 75,                       -- รัศมี FOV แบบเนียน (Pixels)
         FOVColor = Color3.fromRGB(0, 255, 200),
-        VisibleCheck = true,                  -- ตรวจสอบกำแพง (Line of Sight)
-        TargetDowned = false,                 -- ล็อกคนที่ล้มด้วย
+        VisibleCheck = true,                  -- ตรวจสอบกำแพง 100% (ห้ามยิงทะลุกำแพง)
+        TargetDowned = false,                 -- ไม่ล็อกคนที่ล้ม
+        SilentTeamCheck = false,              -- ข้ามเพื่อนร่วมทีม
 
-        AutoShoot = false,                    -- ยิงออโต้ (Auto Shoot)
-        RPM = 900,                            -- ความเร็วรอบการลั่นกระสุน (600 - 1800 RPM)
-        AutoShootDelay = 0,                   -- หน่วงเวลาเพิ่มเติม ms
-
-        NoRecoil = true,                      -- ปิดแรงดีด 100% (Zero Recoil)
-        NoSpread = true,                      -- ปิดการกระจายกระสุน 100% (Zero Spread)
-        InfiniteAmmo = true,                  -- กระสุนไม่จำกัด
-        FastReload = true,                    -- รีโหลดไวทันที
-        FastEquip = true,                     -- สลับปืนไว
-        AlwaysShoot = true,                   -- ยิงได้ตลอดเวลา
-
-
-
-        -- Auto Respawn
-        AutoRespawn = true,
-        RespawnKey = Enum.KeyCode.X,
-
-        InfiniteStamina = true,
+        InfiniteStamina = false,
 
         -- Visuals (ESP)
         PlayerESP = true,
@@ -115,8 +199,6 @@ local Hub = {
         HealthColor = Color3.fromRGB(60, 255, 60),
         TracerColor = Color3.fromRGB(0, 200, 255),
 
-        AutoSkipGacha = true,
-        HideCharacterName = false,
         AntiAFK = true,
 
         SafeESP = true,
@@ -124,26 +206,27 @@ local Hub = {
         HalloweenESP = true,
         ATMESP = false,
 
-        HoodKillAura = false,
-        HoodKillAuraRange = 250,
-        HoodWallCheck = true,
         HoodESP = true,
-        SavedFarmSpot = Vector3.new(-1033.4, 14.6, 427.6),
-        ZombieKillAura = false,
-        ZombieKillAuraRange = 250,
-        ZombieWallCheck = true,
         ZombieESP = true,
+
+        -- 🌾 ฟาร์มบอท Hood แบบเนียน (Stealth Hood Farm & Safe Auto Loot)
+        HoodFarm = false,
+        HoodFarmAutoAim = true,
+        HoodFarmAutoShoot = true,
+        HoodFarmAutoLoot = true,
+        HoodFarmAutoEquip = true,
+        HoodFarmWaitOutside = true,
+        HoodFarmWaitStill = true,
+        HoodFarmRange = 120,
+        HoodFarmSmooth = 14,
     }
 }
-genv.KrakenHub = Hub
-genv.Hub = Hub
-_G.Hub = Hub
 
 -- ==============================================================
 -- 💾 AUTO-SAVE & CONFIGURATION PERSISTENCE ENGINE
 -- ==============================================================
 local HttpService = game:GetService("HttpService")
-local ConfigFileName = "KrakenHub_UrbanReload_Settings.json"
+local ConfigFileName = "KrakenHub_UrbanReload_Stealth.json"
 
 local function SaveConfig()
     if typeof(writefile) ~= "function" then return end
@@ -191,21 +274,15 @@ local function LoadConfig()
     end)
 end
 pcall(LoadConfig)
+Hub.Settings.HeadshotChance = math.clamp(tonumber(Hub.Settings.HeadshotChance) or 30, 10, 30)
 
 -- ==============================================================
--- 🛡️ 1. ADVANCED ANTI-DETECTION & NETBEAT GUARDIAN (ULTIMATE UNPATCHABLE SHIELD)
--- Completely neutralizes all detection vectors in Urban Reload:
--- 1. NetBeat Anomaly Queue (`u28`): Found via GC upvalues, cleared, and metatable-locked.
--- 2. NetBeat Anomaly Reporter (`report`): Hooked to no-op & filter table (`u103`) forced true.
--- 3. Namecall Ratio Benchmark (`namecallRatio`): Hooked to return 0.5 (normal ratio).
---    CRITICAL: WE NEVER HOOK `game.__namecall` (hooking it causes namecall benchmark lag).
--- 4. NetBeat Packet Encoder (`bencode`): Hooked to force code to 0 (clean heartbeat ping).
--- 5. Weapon Watchlist (`u140`) & Bait (`u177`): Cleared from GC so table freeze / sig checks never run.
--- 6. ESP Class Blacklist (`u180`): Cleared so Highlight/BillboardGui are ignored.
--- 7. Tag All Visuals with `OwnFX`: Native NetBeat whitelist tag applied to all ESP objects.
--- 8. Anti-Hitbox Remote (`HHeartbeatB`): Blocked and neutralized at remote and closure level.
--- 9. AdminTools Honeypot (`Beat` code >= 7000): Blocked at remote level.
--- 10. NetBeat Cam Rendersteps: Unbound from RunService continuously.
+-- 🛡️ 1. STEALTH ANTI-DETECTION & NETBEAT GUARDIAN (ZERO __namecall HOOK)
+-- 1. NEVER hooks `game.__namecall` so `namecallRatio()` stays ~1.0x naturally.
+-- 2. Synchronously locates NetBeat `bencode`, `report`, `namecallRatio`, `u28` queue,
+--    `u103` filter, `u140` watchlist, `u177` bait, and `u180` ESP blacklist before init.
+-- 3. Neutralizes `AntiHitboxClient` (`HHeartbeatB`) at both closure & upvalue levels.
+-- 4. Leaves `WeaponData`, `Config.Global`, and `ClientState` recoil/spread 100% vanilla.
 -- ==============================================================
 local CollectionService = game:GetService("CollectionService")
 local BeatRemote = ReplicatedStorage:WaitForChild("Remotes", 5) and ReplicatedStorage.Remotes:FindFirstChild("Beat")
@@ -214,30 +291,25 @@ local HHeartbeatB = RemoteEvents and RemoteEvents:FindFirstChild("HHeartbeatB")
 
 -- 1.0 Client-Side Anti-Kick Guardian
 pcall(function()
-    local lp = game:GetService("Players").LocalPlayer
+    local lp = Players.LocalPlayer
     if lp and typeof(hookfunction) == "function" and typeof(lp.Kick) == "function" then
-        hookfunction(lp.Kick, function(self, reason, ...)
-            warn("[KrakenHub Anti-Kick] Blocked LocalPlayer:Kick! Reason: " .. tostring(reason))
+        hookfunction(lp.Kick, newcclosure(function(self, ...)
+            if self == lp then
+                return nil
+            end
             return nil
-        end)
+        end))
     end
 end)
 
--- 1.1 Neutralize Camera Anti-Cheat Rendersteps & Spoof camExcused
+-- 1.1 Unbind Camera Anti-Cheat Rendersteps
 local function SilenceCameraAntiCheat()
     pcall(function() RunService:UnbindFromRenderStep("NetBeatCamStart") end)
     pcall(function() RunService:UnbindFromRenderStep("NetBeatCamEnd") end)
 end
 SilenceCameraAntiCheat()
 
-if ClientState and type(ClientState) == "table" then
-    pcall(function()
-        ClientState.RecoilScale = nil
-        ClientState.SpreadMultiplier = nil
-    end)
-end
-
--- 1.2 In-Memory NetBeat & Anti-Cheat Neutralizer via GC
+-- 1.2 Synchronous In-Memory NetBeat & Anti-Hitbox Neutralizer
 local NetBeatQueue = nil
 local NetBeatReportFn = nil
 local NetBeatFilter = nil
@@ -248,92 +320,125 @@ local NetBeatRatioFn = nil
 local NetBeatESPList = nil
 local AntiHitboxFn = nil
 
--- 1.2 In-Memory NetBeat & Anti-Cheat Neutralizer via GC (Non-blocking Background Task)
-task.spawn(function()
+local function NeutralizeClientAntiCheat()
     pcall(function()
         local get_upvalues = getupvalues or (debug and debug.getupvalues)
+        local set_upvalue = setupvalue or (debug and debug.setupvalue)
         local get_constants = getconstants or (debug and debug.getconstants)
         local is_l = islclosure or is_l_closure or function(f) return type(f) == "function" end
         local is_exec = isexecutorclosure or is_executor_closure or checkcaller or function() return false end
-        local isTouchDevice = UserInputService.TouchEnabled or (UserInputService.KeyboardEnabled == false)
 
-        if typeof(getgc) == "function" then
-            local gc = getgc(false)
+        local isTouchDevice = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+        if typeof(getgc) ~= "function" then return end
+        local gc = getgc(false)
+        local dummyRemote = Instance.new("RemoteEvent")
+        local safeHitboxRet = function() return false, nil end
 
-            -- Pass 1: Scan GC objects for NetBeat bencode, report, and ESP tables
-            local gcCount = 0
-            for _, item in ipairs(gc) do
-                gcCount = gcCount + 1
-                if isTouchDevice and gcCount % 350 == 0 then
-                    task.wait()
+        local function hasConsts(consts, ...)
+            if not consts then return false end
+            local req = {...}
+            for _, target in ipairs(req) do
+                local found = false
+                for _, c in pairs(consts) do
+                    if c == target then
+                        found = true
+                        break
+                    end
+                end
+                if not found then return false end
+            end
+            return true
+        end
+
+        local gcIdx = 0
+        for _, item in ipairs(gc) do
+            gcIdx = gcIdx + 1
+            if isTouchDevice and (gcIdx % 450 == 0) then
+                task.wait()
+            end
+            if type(item) == "function" and is_l(item) and not is_exec(item) then
+                local consts = (typeof(get_constants) == "function") and get_constants(item) or nil
+                if consts then
+                    -- bencode: uniquely has both 181 (max len) and 1831565813 (prng fallback)
+                    if hasConsts(consts, 181, 1831565813) then
+                        NetBeatBencode = item
+                    -- report(): uniquely has 7701 and 12 (max 7701 cap)
+                    elseif hasConsts(consts, 7701, 12) then
+                        NetBeatReportFn = item
+                    -- namecallRatio(): has "GetService", "Workspace", 1e-6
+                    elseif hasConsts(consts, "GetService", "Workspace") then
+                        for _, c in pairs(consts) do
+                            if type(c) == "number" and c > 0 and c < 1e-4 then
+                                NetBeatRatioFn = item
+                                break
+                            end
+                        end
+                    -- AntiHitboxClient u6(): has ERR_0x1::%s|%s
+                    elseif hasConsts(consts, "ERR_0x1::%s|%s") then
+                        AntiHitboxFn = item
+                    end
                 end
 
-                if type(item) == "function" and is_l(item) and not is_exec(item) then
-                    -- A. Identify bencode by mathematical constant 1831565813 or 181
-                    if typeof(get_constants) == "function" then
-                        local consts = get_constants(item)
-                        if consts then
-                            for _, c in pairs(consts) do
-                                if c == 1831565813 or c == 181 then
-                                    NetBeatBencode = item
-                                elseif c == 7701 then
-                                    NetBeatReportFn = item
+                if typeof(get_upvalues) == "function" then
+                    local ups = get_upvalues(item)
+                    if ups then
+                        for idx, val in pairs(ups) do
+                            if typeof(val) == "Instance" and val.Name == "HHeartbeatB" and val ~= dummyRemote then
+                                if typeof(set_upvalue) == "function" then
+                                    pcall(set_upvalue, item, idx, dummyRemote)
                                 end
-                            end
-                        end
-                    end
-
-                    -- B. Inspect upvalues for Beat, HHeartbeatB, and report queue
-                    if typeof(get_upvalues) == "function" then
-                        local ups = get_upvalues(item)
-                        if ups then
-                            for _, val in pairs(ups) do
-                                if typeof(val) == "Instance" then
-                                    if val.Name == "Beat" and not NetBeatBencode then
-                                        for _, u in pairs(ups) do
-                                            if type(u) == "function" then
-                                                NetBeatBencode = u
-                                            end
-                                        end
-                                    elseif val.Name == "HHeartbeatB" then
-                                        AntiHitboxFn = item
+                                for fnIdx, uv in pairs(ups) do
+                                    if type(uv) == "function" and uv ~= safeHitboxRet and typeof(set_upvalue) == "function" then
+                                        pcall(set_upvalue, item, fnIdx, safeHitboxRet)
                                     end
-                                elseif type(val) == "table" and val.Highlight == true and val.BillboardGui == true then
-                                    NetBeatESPList = val
-                                    pcall(table.clear, val)
                                 end
+                            elseif type(val) == "table" and rawget(val, "Highlight") == true and rawget(val, "BillboardGui") == true then
+                                NetBeatESPList = val
+                                pcall(table.clear, val)
                             end
                         end
                     end
-                elseif type(item) == "table" then
-                    -- Clear NetBeat ESP blacklist tables unconditionally
-                    if rawget(item, "Highlight") == true or rawget(item, "BillboardGui") == true then
-                        pcall(table.clear, item)
-                    end
-                    -- Clear NetBeat weapon watchlist
-                    local first = rawget(item, 1)
-                    if type(first) == "table" and rawget(first, "name") ~= nil and rawget(first, "s") ~= nil then
+                end
+            elseif type(item) == "table" then
+                if rawget(item, "Highlight") == true and rawget(item, "BillboardGui") == true then
+                    pcall(table.clear, item)
+                end
+                local first = rawget(item, 1)
+                if type(first) == "table" then
+                    if rawget(first, "name") ~= nil and rawget(first, "s") ~= nil and rawget(first, "t") ~= nil then
                         NetBeatWatchList = item
                         pcall(table.clear, item)
+                    elseif rawget(first, "FireRate") ~= nil and rawget(first, "NoRecoil") ~= nil then
+                        NetBeatBaitList = item
                     end
                 end
             end
+        end
 
-            -- Pass 2: Extract NetBeatQueue directly from NetBeatReportFn upvalues
-            if NetBeatReportFn and typeof(get_upvalues) == "function" then
-                local rups = get_upvalues(NetBeatReportFn)
-                if rups then
-                    for _, u in pairs(rups) do
-                        if type(u) == "table" and u ~= NetBeatReportFn then
+        -- Extract NetBeatQueue (u28) and NetBeatFilter (u103) from report()
+        if NetBeatReportFn and typeof(get_upvalues) == "function" then
+            local rups = get_upvalues(NetBeatReportFn)
+            if rups then
+                for _, u in pairs(rups) do
+                    if type(u) == "table" then
+                        -- u28 is an array queue (or empty), u103 is filter map
+                        local isDict = false
+                        for k in pairs(u) do
+                            if type(k) == "string" then
+                                isDict = true
+                                break
+                            end
+                        end
+                        if isDict then
+                            NetBeatFilter = u
+                        else
                             NetBeatQueue = u
-                            pcall(table.clear, u)
                         end
                     end
                 end
             end
         end
 
-        -- 1.2 Lock & Neutralize Anomaly Queue (u28)
         if NetBeatQueue then
             pcall(table.clear, NetBeatQueue)
             pcall(setmetatable, NetBeatQueue, {
@@ -342,7 +447,6 @@ task.spawn(function()
             })
         end
 
-        -- 1.3 Neutralize Report Filter (u103) & report() function
         if NetBeatFilter then
             pcall(table.clear, NetBeatFilter)
             pcall(setmetatable, NetBeatFilter, {
@@ -356,33 +460,24 @@ task.spawn(function()
             end)
         end
 
-        -- 1.4 Clear Weapon Watchlist (u140) & Bait (u177)
         if NetBeatWatchList then
             pcall(table.clear, NetBeatWatchList)
         end
-        if NetBeatBaitList then
-            pcall(table.clear, NetBeatBaitList)
-        end
-
-        -- 1.5 Clear ESP Blacklist (u180)
         if NetBeatESPList then
             pcall(table.clear, NetBeatESPList)
         end
 
-        -- 1.6 Hook namecallRatio to always return clean 0.5 (Neutralize 7801 detection)
         if NetBeatRatioFn and typeof(hookfunction) == "function" then
             pcall(function()
                 hookfunction(NetBeatRatioFn, function() return 0.5 end)
             end)
         end
 
-        -- 1.7 Hook bencode to force all heartbeat anomaly codes to 0
         if NetBeatBencode and typeof(hookfunction) == "function" then
             pcall(function()
                 local oldBencode = nil
                 oldBencode = hookfunction(NetBeatBencode, function(p15, p16, p17, p18)
                     if p17 ~= 0 and p17 ~= 1 then
-                        print(string.format("[Kraken Shield] [SHIELDED] Anomaly code %s intercepted -> forced to 0 (Clean Heartbeat)", tostring(p17)))
                         p17 = 0
                         p18 = ""
                     end
@@ -393,84 +488,24 @@ task.spawn(function()
             end)
         end
 
-        -- 1.8 Anti-Hitbox Closure Neutralizer
         if AntiHitboxFn and typeof(hookfunction) == "function" then
             pcall(function()
                 hookfunction(AntiHitboxFn, function(...) return false, nil end)
             end)
         end
     end)
-end)
-
-local oldNamecall = nil
-
-if typeof(hookmetamethod) == "function" then
-    pcall(function()
-        oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
-            local method = getnamecallmethod()
-
-            if method == "InvokeServer" or method == "invokeServer" then
-                if self.Name == "Roll" then
-                    local res = oldNamecall(self, ...)
-                    if Hub and Hub.Settings and Hub.Settings.AutoSkipGacha and typeof(res) == "table" and res.ok and res.rollId and type(res.results) == "table" and #res.results == 1 then
-                        task.delay(0.05, function()
-                            pcall(function()
-                                local gacha = ReplicatedStorage:FindFirstChild("Gacha")
-                                local claim = gacha and gacha:FindFirstChild("Claim")
-                                if claim then
-                                    claim:FireServer(res.rollId)
-                                end
-                            end)
-                        end)
-                    end
-                    return res
-                end
-            end
-            if method == "FireServer" or method == "fireServer" then
-                -- 1. Drop HHeartbeatB (Anti-Hitbox Ban Remote - unconditional match by name or reference)
-                if self.Name == "HHeartbeatB" or (HHeartbeatB and self == HHeartbeatB) then
-                    print("[Kraken Shield] [BLOCKED] HHeartbeatB call dropped (Anti-Hitbox Ban Remote)")
-                    return nil
-                end
-                -- 2. Drop AdminTools Honeypots & Rogue Anomaly Calls on Beat
-                if self.Name == "Beat" or (BeatRemote and self == BeatRemote) then
-                    local arg1 = ...
-                    if typeof(arg1) == "number" and arg1 >= 7000 then
-                        print(string.format("[Kraken Shield] [BLOCKED] Honeypot Beat call dropped: code %s", tostring(arg1)))
-                        return nil
-                    end
-                    local arg2 = select(2, ...)
-                    if typeof(arg2) == "table" and arg2.p ~= nil then
-                        print("[Kraken Shield] [BLOCKED] Honeypot Beat proof table dropped")
-                        return nil
-                    end
-                end
-
-
-            end
-            if setnamecallmethod then setnamecallmethod(method) end
-            return oldNamecall(self, ...)
-        end))
-    end)
 end
 
--- 1.10 Continuous Background Guardian
+NeutralizeClientAntiCheat()
+
+-- 1.3 Continuous Background Guardian (Silent, zero namecall hook)
 task.spawn(function()
-    while Hub and Hub.Running and genv._UrbanReloadScriptId == SCRIPT_ID do
+    while Hub and Hub.Running and genv[_gk.sk] == SCRIPT_ID do
         SilenceCameraAntiCheat()
-        if NetBeatQueue then
-            pcall(table.clear, NetBeatQueue)
-        end
-        if NetBeatWatchList then
-            pcall(table.clear, NetBeatWatchList)
-        end
-        if NetBeatBaitList then
-            pcall(table.clear, NetBeatBaitList)
-        end
-        if NetBeatESPList then
-            pcall(table.clear, NetBeatESPList)
-        end
-        task.wait(1)
+        if NetBeatQueue then pcall(table.clear, NetBeatQueue) end
+        if NetBeatWatchList then pcall(table.clear, NetBeatWatchList) end
+        if NetBeatESPList then pcall(table.clear, NetBeatESPList) end
+        task.wait(1.5)
     end
 end)
 
@@ -551,82 +586,7 @@ local function IsPlayerInvulnerable(char, player, serverTimeNow)
 end
 Hub.IsPlayerInvulnerable = IsPlayerInvulnerable
 
--- ==============================================================
--- 🎯 2.1 VANILLA WEAPON RECOIL & SPREAD RESTORATION
--- ==============================================================
-local function RestoreVanillaWeaponData()
-    pcall(function()
-        if ClientState and type(ClientState) == "table" then
-            ClientState.RecoilScale = nil
-            ClientState.SpreadMultiplier = nil
-        end
-        if WeaponData and typeof(WeaponData) == "table" and decompile and ReplicatedStorage:FindFirstChild("Weapons") and ReplicatedStorage.Weapons:FindFirstChild("WeaponData") then
-            local isCorrupted = false
-            for _, d in pairs(WeaponData) do
-                if d and d.Recoil and d.Recoil.Up == 0 then
-                    isCorrupted = true
-                    break
-                end
-            end
-            if isCorrupted then
-                local src = decompile(ReplicatedStorage.Weapons.WeaponData)
-                if src and #src > 100 then
-                    local cleanFn = loadstring(src)
-                    local clean = cleanFn and cleanFn()
-                    if clean and type(clean) == "table" then
-                        for wName, wData in pairs(clean) do
-                            if WeaponData[wName] then
-                                if wData.Recoil and WeaponData[wName].Recoil then
-                                    for k, v in pairs(wData.Recoil) do
-                                        WeaponData[wName].Recoil[k] = v
-                                    end
-                                end
-                                if wData.Bloom and WeaponData[wName].Bloom then
-                                    for k, v in pairs(wData.Bloom) do
-                                        WeaponData[wName].Bloom[k] = v
-                                    end
-                                end
-                            end
-                        end
-                    end
-                end
-            end
-        end
-    end)
-end
-RestoreVanillaWeaponData()
-
-
-local OriginalWeaponData = {}
-if WeaponData then
-    for gunName, data in pairs(WeaponData) do
-        if type(data) == "table" then
-            OriginalWeaponData[gunName] = {
-                Recoil = data.Recoil and {
-                    Up = data.Recoil.Up,
-                    Side = data.Recoil.Side,
-                    Return = data.Recoil.Return,
-                    AimScale = data.Recoil.AimScale,
-                },
-                Bloom = data.Bloom and {
-                    Air = data.Bloom.Air,
-                    Move = data.Bloom.Move,
-                    Max = data.Bloom.Max,
-                    PerShot = data.Bloom.PerShot,
-                    Aim = data.Bloom.Aim,
-                    Hip = data.Bloom.Hip,
-                },
-                Fire = data.Fire and {
-                    Mode = data.Fire.Mode,
-                    RPM = data.Fire.RPM,
-                    Burst = data.Fire.Burst,
-                }
-            }
-        end
-    end
-end
-
--- [Hub table relocated to top of script]
+-- Vanilla weapon tables (`WeaponData`, `Config.Global`, `ClientState` recoil/spread) are left 100% untouched for anti-cheat safety.
 
 
 
@@ -657,7 +617,9 @@ local function IsEnemy(player)
 end
 
 local function WorldToViewport(pos)
-    local screenPos, onScreen = Camera:WorldToViewportPoint(pos)
+    local cam = GetCamera()
+    if not cam then return Vector2.zero, 0, false end
+    local screenPos, onScreen = cam:WorldToViewportPoint(pos)
     return Vector2.new(screenPos.X, screenPos.Y), screenPos.Z, onScreen
 end
 
@@ -957,21 +919,13 @@ local GetZombieRealtimeData = GetHoodRealtimeData
 
 
 -- ================================================
--- ⚡ 5.1 PURE COMBAT & HOMING ENGINE (100% PACKET SPOOFING)
+-- ⚡ 5.1 LEGIT SILENT AIM INITIALIZATION
 -- ================================================
-local VirtualInputManager = game:GetService("VirtualInputManager")
 local FireRemote = Remotes and Remotes:FindFirstChild("Fire")
 if not FireRemote and ReplicatedStorage:FindFirstChild("Remotes") then
     FireRemote = ReplicatedStorage.Remotes:FindFirstChild("Fire")
 end
 
--- ล้างค่าและกู้คืน Hook เก่าทั้งหมดให้สะอาด 100%
-_G.UrbanReloadSilentAimTarget = nil
-_G.UrbanReloadSilentAimChar = nil
-_G.UrbanReloadSilentAimPart = nil
-if ClientState then
-    ClientState.ShotRedirect = nil
-end
 pcall(function()
     if typeof(restorefunction) == "function" then
         restorefunction(Camera.ViewportPointToRay)
@@ -991,31 +945,24 @@ local isMobileDevice = UserInputService.TouchEnabled or (UserInputService.Keyboa
 
 local DrawingGui = nil
 local function GetDrawingGui()
-    if DrawingGui and DrawingGui.Parent then return DrawingGui end
-    local p = nil
+    local okAlive, hasParent = pcall(function()
+        return DrawingGui ~= nil and DrawingGui.Parent ~= nil
+    end)
+    if okAlive and hasParent then return DrawingGui end
 
-    -- 1. Check CoreGui first (standard, direct rendering for executors like Delta iOS, AppleWare, PC)
-    if CoreGui then
-        local canCore = pcall(function()
-            local test = Instance.new("Folder")
-            test.Parent = CoreGui
-            test:Destroy()
-        end)
-        if canCore then p = CoreGui end
-    end
+    -- Prefer PlayerGui first so RenderStepped / BindToRenderStep never hits CoreGui Plugin capability errors
+    local p = (LocalPlayer and LocalPlayer:FindFirstChildOfClass("PlayerGui"))
+        or (LocalPlayer and LocalPlayer:WaitForChild("PlayerGui", 5))
 
-    -- 2. Check gethui ONLY if it is an instance that can directly host ScreenGuis
     if not p and gethui then
         local ok, h = pcall(gethui)
-        if ok and h and typeof(h) == "Instance" and not h:IsA("Folder") then
+        if ok and h and typeof(h) == "Instance" then
             p = h
         end
     end
 
-    -- 3. Fallback to PlayerGui
-    if not p then
-        p = (LocalPlayer and LocalPlayer:FindFirstChildOfClass("PlayerGui"))
-            or (LocalPlayer and LocalPlayer:WaitForChild("PlayerGui", 5))
+    if not p and CoreGui then
+        p = CoreGui
     end
 
     local sg = Instance.new("ScreenGui")
@@ -1026,8 +973,8 @@ local function GetDrawingGui()
     sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
     local okP = pcall(function() sg.Parent = p end)
-    if not okP or not sg.Parent then
-        pcall(function() sg.Parent = LocalPlayer:WaitForChild("PlayerGui") end)
+    if (not okP or not sg.Parent) and LocalPlayer then
+        pcall(function() sg.Parent = LocalPlayer:WaitForChild("PlayerGui", 5) end)
     end
     DrawingGui = sg
     return sg
@@ -1109,10 +1056,11 @@ local function CreateGuiDrawing(kind)
         stroke.Parent = inst
     end
 
+    local destroyed = false
     local function update()
-        if not inst or not inst.Parent then return end
-        inst.Visible = rawProps.Visible
-        if not rawProps.Visible then return end
+        if destroyed or not inst then return end
+        local okVis = pcall(function() inst.Visible = rawProps.Visible end)
+        if not okVis or not rawProps.Visible then return end
 
         local trans = math.clamp(1 - (rawProps.Transparency or 1), 0, 1)
 
@@ -1190,6 +1138,7 @@ local function CreateGuiDrawing(kind)
         __index = function(_, k)
             if k == "Remove" or k == "Destroy" then
                 return function()
+                    destroyed = true
                     if inst then
                         pcall(function() inst:Destroy() end)
                         inst = nil
@@ -1207,11 +1156,15 @@ end
 
 local hasNativeDrawing = false
 pcall(function()
-    if typeof(Drawing) == "table" and typeof(Drawing.new) == "function" then
+    if (typeof(Drawing) == "table" or typeof(Drawing) == "userdata") and typeof(Drawing.new) == "function" then
         local t = Drawing.new("Square")
-        if t and (typeof(t) == "userdata" or (typeof(t) == "table" and t.Visible ~= nil and t.Remove ~= nil)) then
+        if t and (t.Visible ~= nil) and (typeof(t.Remove) == "function" or typeof(t.Destroy) == "function") then
             t.Visible = false
-            t:Remove()
+            if typeof(t.Remove) == "function" then
+                t:Remove()
+            else
+                t:Destroy()
+            end
             hasNativeDrawing = true
         end
     end
@@ -1226,33 +1179,27 @@ local function SafeDrawing(kind)
     return CreateGuiDrawing(kind)
 end
 
--- FOV Circle & Tracer Line Drawing
+-- FOV Circle Drawing (Subtle Legit Ring)
 local fovCircle = nil
-local targetTracer = nil
 pcall(function()
     fovCircle = SafeDrawing("Circle")
-    fovCircle.Thickness = 1.5
+    fovCircle.Thickness = 1.2
     fovCircle.NumSides = 64
-    fovCircle.Radius = Hub.Settings.FOVRadius or 180
+    fovCircle.Radius = Hub.Settings.FOVRadius or 75
     fovCircle.Filled = false
     fovCircle.Color = Hub.Settings.FOVColor or Color3.fromRGB(0, 255, 200)
-    fovCircle.Transparency = 1
+    fovCircle.Transparency = 0.55
     fovCircle.Visible = false
-
-    targetTracer = SafeDrawing("Line")
-    targetTracer.Thickness = 1.2
-    targetTracer.Color = Color3.fromRGB(255, 50, 70)
-    targetTracer.Transparency = 0.9
-    targetTracer.Visible = false
 end)
 Hub.SilentAimFOVCircle = fovCircle
-Hub.TargetTracerLine = targetTracer
 
--- ค้นหาเป้าหมายที่ดีที่สุดในวง FOV (Screen Distance + Line of Sight)
+-- ค้นหาเป้าหมายที่ดีที่สุดในวง FOV (Legit Tight Cone + Line of Sight)
 local _fovAimCenter = Vector2.new(0, 0)
 local _fovLastVp = Vector2.new(0, 0)
 local function GetAimCenter()
-    local vp = Camera.ViewportSize
+    local cam = GetCamera()
+    if not cam then return _fovAimCenter end
+    local vp = cam.ViewportSize
     if vp.X ~= _fovLastVp.X or vp.Y ~= _fovLastVp.Y then
         _fovLastVp = vp
         _fovAimCenter = Vector2.new(vp.X * 0.5, vp.Y * 0.5)
@@ -1265,79 +1212,107 @@ combatRayParams.FilterType = Enum.RaycastFilterType.Exclude
 combatRayParams.IgnoreWater = true
 local combatIgnoreList = {}
 
+local function IsTargetPartVisible(targetChar, targetPart, myChar, carsFolder)
+    if not targetChar or not targetPart then return false end
+    local myHead = myChar and myChar:FindFirstChild("Head")
+    local origin = (myHead and myHead.Position) or Camera.CFrame.Position
+    local dir = targetPart.Position - origin
+    if dir.Magnitude < 0.2 then return true end
+
+    table.clear(combatIgnoreList)
+    if myChar then table.insert(combatIgnoreList, myChar) end
+    if Camera then table.insert(combatIgnoreList, Camera) end
+    if carsFolder then table.insert(combatIgnoreList, carsFolder) end
+    local chFolder = Workspace:FindFirstChild("ClientHitboxes")
+    if chFolder then table.insert(combatIgnoreList, chFolder) end
+    local fxFolder = Workspace:FindFirstChild("FX")
+    if fxFolder then table.insert(combatIgnoreList, fxFolder) end
+    combatRayParams.FilterDescendantsInstances = combatIgnoreList
+
+    for _ = 1, 4 do
+        local hitResult = Workspace:Raycast(origin, dir, combatRayParams)
+        if not hitResult then return true end
+        local hitInst = hitResult.Instance
+        if hitInst:IsDescendantOf(targetChar) then return true end
+
+        local nameLower = hitInst.Name:lower()
+        if (not hitInst.CanCollide) or hitInst.Transparency >= 0.7 or hitInst.Name == "Hitbox"
+           or nameLower:find("glass") or nameLower:find("window") or nameLower:find("fence")
+           or nameLower:find("bar") or nameLower:find("mesh") then
+            table.insert(combatIgnoreList, hitInst)
+            combatRayParams.FilterDescendantsInstances = combatIgnoreList
+        else
+            return false
+        end
+    end
+    return false
+end
+
 local function GetBestFOVTarget()
     local cfg = Hub.Settings
     local aimCenter = GetAimCenter()
-    local maxDist = cfg.FOVRadius or 180
+    local maxDist = math.clamp(cfg.FOVRadius or 75, 25, 160)
     local bestTarget = nil
     local shortestDist = maxDist
     local myChar = LocalPlayer.Character
     local carsFolder = Workspace:FindFirstChild("Cars")
-    local chFolder = Workspace:FindFirstChild("ClientHitboxes")
 
     local sTime = nil
     pcall(function() sTime = workspace:GetServerTimeNow() end)
 
     for _, p in ipairs(Players:GetPlayers()) do
         if p ~= LocalPlayer and p.Character then
+            if cfg.SilentTeamCheck and p.Team and LocalPlayer.Team and p.Team == LocalPlayer.Team then
+                continue
+            end
+
             local char = p.Character
             local hum = char:FindFirstChildOfClass("Humanoid")
             local isDowned = char:GetAttribute("Downed") == true
 
-            -- ข้ามคนที่ยิงไม่ได้ (ติดโล่เกิด หรืออยู่ในเซฟโซน ไม่ล็อกเป้า และไม่ยิงออโต้)
             if IsPlayerInvulnerable(char, p, sTime) then
                 continue
             end
 
             if hum and (hum.Health > 0 or isDowned) and (cfg.TargetDowned or not isDowned) then
-                local boneName = (cfg.SilentAimTargetPart == "UpperTorso") and "UpperTorso" or "Head"
-                local targetPart = char:FindFirstChild(boneName) or char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
+                local bodyPart = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso") or char:FindFirstChild("HumanoidRootPart")
+                local headPart = char:FindFirstChild("Head")
+                local checkPart = bodyPart or headPart
 
-                if targetPart and targetPart:IsA("BasePart") then
-                    local screenPos, onScreen = Camera:WorldToViewportPoint(targetPart.Position)
-                    if onScreen then
-                        local screenVec = Vector2.new(screenPos.X, screenPos.Y)
-                        local dist = (screenVec - aimCenter).Magnitude
-
-                        if dist <= shortestDist then
-                            local isVisible = true
-                            if cfg.VisibleCheck then
-                                local origin = Camera.CFrame.Position
-                                local dir = (targetPart.Position - origin)
-
-                                table.clear(combatIgnoreList)
-                                if myChar then table.insert(combatIgnoreList, myChar) end
-                                if Camera then table.insert(combatIgnoreList, Camera) end
-                                if carsFolder then table.insert(combatIgnoreList, carsFolder) end
-                                combatRayParams.FilterDescendantsInstances = combatIgnoreList
-
-                                local hitResult = Workspace:Raycast(origin, dir, combatRayParams)
-                                if hitResult then
-                                    local hitInst = hitResult.Instance
-                                    local isTargetHit = hitInst:IsDescendantOf(char)
-                                        or (chFolder and hitInst:IsDescendantOf(chFolder) and hitInst.Parent and hitInst.Parent.Name == char.Name)
-                                    if not isTargetHit then
-                                        isVisible = false
-                                    end
+                if checkPart and checkPart:IsA("BasePart") then
+                    local bestScreenDist = math.huge
+                    local bestScreenVec = nil
+                    for _, probe in ipairs({ bodyPart, headPart }) do
+                        if probe and probe:IsA("BasePart") then
+                            local sp, onScreen = Camera:WorldToViewportPoint(probe.Position)
+                            if onScreen and sp.Z > 0 then
+                                local sv = Vector2.new(sp.X, sp.Y)
+                                local d = (sv - aimCenter).Magnitude
+                                if d < bestScreenDist then
+                                    bestScreenDist = d
+                                    bestScreenVec = sv
                                 end
                             end
+                        end
+                    end
 
-                            if isVisible then
-                                shortestDist = dist
-                                local chChar = chFolder and chFolder:FindFirstChild(char.Name)
-                                local resolvedHitPart = (chChar and chChar:FindFirstChild(boneName))
-                                    or targetPart
-                                    or (chChar and chChar:FindFirstChild("Head"))
+                    if bestScreenVec and bestScreenDist <= shortestDist then
+                        local visible = true
+                        if cfg.VisibleCheck ~= false then
+                            local checkVisPart = headPart or bodyPart
+                            visible = IsTargetPartVisible(char, checkVisPart, myChar, carsFolder)
+                                or (bodyPart and bodyPart ~= checkVisPart and IsTargetPartVisible(char, bodyPart, myChar, carsFolder))
+                        end
 
-                                bestTarget = {
-                                    Player = p,
-                                    Character = char,
-                                    Part = resolvedHitPart,
-                                    Position = targetPart.Position,
-                                    ScreenPos = screenVec,
-                                    Bone = boneName
-                                }
-                            end
+                        if visible then
+                            shortestDist = bestScreenDist
+                            bestTarget = {
+                                Player = p,
+                                Character = char,
+                                BodyPart = bodyPart or headPart,
+                                HeadPart = headPart or bodyPart,
+                                ScreenPos = bestScreenVec,
+                            }
                         end
                     end
                 end
@@ -1348,43 +1323,105 @@ local function GetBestFOVTarget()
 end
 
 -- ================================================
--- ⚡ PURE FIRESERVER PACKET SPOOFER (Fail-Safe 100% Headshot)
+-- 🎯 LEGIT SILENT AIM (70% BODY / 30% HEAD + HUMAN JITTER)
+-- Matches real WeaponClient.luau Remotes.Fire packet layout 1:1
 -- ================================================
-local dummyRecoilFn = function() end
+local _lastPelletTick = 0
+local _cachedShotBone = nil
+local _cachedShotTarget = nil
 
-_G.UrbanReloadCustomFireHandler = function(realFire, self, ...)
+local function ClampDirectionAngle(baseDir, targetDir, maxRadians)
+    local b = baseDir.Unit
+    local t = targetDir.Unit
+    local dot = math.clamp(b:Dot(t), -1, 1)
+    local angle = math.acos(dot)
+    if angle <= maxRadians or angle < 1e-4 then
+        return b
+    end
+    -- Move camera direction only as much as needed so spread stays within natural cone
+    local alpha = (angle - maxRadians) / angle
+    return b:Lerp(t, alpha).Unit
+end
+
+local function ComputeNaturalHitPoint(part)
+    local sz = part.Size
+    local jitter = Vector3.new(
+        (math.random() - 0.5) * sz.X * 0.42,
+        (math.random() - 0.5) * sz.Y * 0.36,
+        (math.random() - 0.5) * sz.Z * 0.42
+    )
+    return (part.CFrame * CFrame.new(jitter)).Position
+end
+
+genv[_gk.fh] = function(realFire, self, ...)
+    if self ~= FireRemote or not (Hub and Hub.Running) then
+        return realFire(self, ...)
+    end
+
     local args = table.pack(...)
-    local cfg = Hub and Hub.Settings
+    local cfg = Hub.Settings
 
-    if cfg and cfg.SilentAim and LockedTarget and LockedTarget.Character and LockedTarget.Position then
-        local cam = workspace.CurrentCamera
-        local EnemyPos = LockedTarget.Position
-        local CharHim = LockedTarget.Character
-        local bone = cfg.SilentAimTargetPart or "Head"
-        local headPart = LockedTarget.Part or CharHim:FindFirstChild(bone) or CharHim:FindFirstChild("Head")
+    if cfg and cfg.SilentAim and LockedTarget and LockedTarget.Character and LockedTarget.Character.Parent then
+        local targetChar = LockedTarget.Character
+        local hum = targetChar:FindFirstChildOfClass("Humanoid")
+        if hum and (hum.Health > 0 or (cfg.TargetDowned and targetChar:GetAttribute("Downed") == true)) then
+            local pelletIdx = args[9]
+            local now = os.clock()
+            local useHead = false
 
-        local camPos = cam.CFrame.Position
-        local camLook = (EnemyPos - camPos).Unit
+            -- Group shotgun pellets from the same shot onto the same rolled region
+            if pelletIdx ~= nil and pelletIdx > 1 and _cachedShotTarget == targetChar and (now - _lastPelletTick) < 0.05 then
+                useHead = (_cachedShotBone == "Head")
+            else
+                local headChance = math.clamp(tonumber(cfg.HeadshotChance) or 30, 10, 30)
+                useHead = (math.random(1, 100) <= headChance)
+                _lastPelletTick = now
+                _cachedShotTarget = targetChar
+                _cachedShotBone = useHead and "Head" or "UpperTorso"
+            end
 
-        local origin = (typeof(args[1]) == "Vector3" and args[1]) or camPos
-        args[1] = origin
-        args[2] = (EnemyPos - origin).Unit
-        args[3] = CharHim
-        args[4] = bone
-        args[5] = EnemyPos
-        args[6] = headPart
-        args[7] = nil
-        args[8] = nil
-        args[9] = 1
-        -- รักษา ShotId Counter (args[10]) เพื่อผ่านการตรวจนับกระสุนของ Server
-        if args[10] == nil then
-            args[10] = math.random(1000, 999999)
+            local hitPart = nil
+            if useHead then
+                hitPart = targetChar:FindFirstChild("Head")
+            else
+                hitPart = targetChar:FindFirstChild("UpperTorso")
+                    or targetChar:FindFirstChild("Torso")
+                    or targetChar:FindFirstChild("LowerTorso")
+                    or targetChar:FindFirstChild("HumanoidRootPart")
+            end
+            if not hitPart then
+                hitPart = LockedTarget.BodyPart or LockedTarget.HeadPart
+            end
+
+            if hitPart and hitPart:IsA("BasePart") then
+                local myChar = LocalPlayer.Character
+                local carsFolder = Workspace:FindFirstChild("Cars")
+                local canHit = (cfg.VisibleCheck == false) or IsTargetPartVisible(targetChar, hitPart, myChar, carsFolder)
+
+                if canHit then
+                    local hitPos = ComputeNaturalHitPoint(hitPart)
+                    local origin = (typeof(args[1]) == "Vector3" and args[1]) or Camera.CFrame.Position
+                    local dir = (hitPos - origin)
+                    if dir.Magnitude > 0.01 then
+                        local camOrigin = (typeof(args[11]) == "Vector3" and args[11]) or Camera.CFrame.Position
+                        local camDir = (typeof(args[12]) == "Vector3" and args[12].Magnitude > 0.01 and args[12].Unit) or Camera.CFrame.LookVector
+                        local desiredCamDir = (hitPos - camOrigin).Unit
+
+                        args[1] = origin
+                        args[2] = dir.Unit
+                        args[3] = targetChar
+                        args[4] = hitPart.Name
+                        args[5] = hitPos
+                        args[6] = nil -- carPart must be nil when hitting a player
+                        -- Preserve args[7] (glassAlong), args[8] (collateral), args[9] (pelletIdx), args[10] (shotCounter u8), args[11] (camOrigin)
+                        args[12] = ClampDirectionAngle(camDir, desiredCamDir, math.rad(2.2))
+                        args[13] = hitPos
+
+                        return realFire(self, table.unpack(args, 1, math.max(args.n or 0, 13)))
+                    end
+                end
+            end
         end
-        args[11] = camPos
-        args[12] = camLook
-        args[13] = EnemyPos
-
-        return realFire(self, table.unpack(args, 1, math.max(args.n or 0, 13)))
     end
 
     return realFire(self, table.unpack(args, 1, args.n or #args))
@@ -1392,712 +1429,72 @@ end
 
 if FireRemote then
     pcall(function()
-        if not _G.UrbanReloadOldFireServer then
+        if not genv[_gk.of] then
             local oldFire
             oldFire = hookfunction(FireRemote.FireServer, newcclosure(function(self, ...)
-                if _G.UrbanReloadCustomFireHandler then
-                    return _G.UrbanReloadCustomFireHandler(oldFire, self, ...)
+                local handler = genv[_gk.fh]
+                if type(handler) == "function" then
+                    return handler(oldFire, self, ...)
                 end
                 return oldFire(self, ...)
             end))
-            _G.UrbanReloadOldFireServer = oldFire
-            _G.UrbanReloadFireHooked = true
+            genv[_gk.of] = oldFire
         end
     end)
 end
 
--- Hook canShoot for AlwaysShoot & Roll bypass
-pcall(function()
-    local fns = (filtergc and filtergc("function", { linedefined = 408 })) or {}
-    if fns and fns[1] and hookfunction then
-        local oldCanShoot = nil
-        oldCanShoot = hookfunction(fns[1], function(a1, ...)
-            if Hub and Hub.Settings and Hub.Settings.AlwaysShoot then
-                return true
-            end
-            return oldCanShoot(a1, ...)
-        end)
-    end
-end)
-
--- สำรองข้อมูลเดิมของ WeaponData
-local OriginalWeaponData = {}
-if WeaponData then
-    for wName, wData in pairs(WeaponData) do
-        OriginalWeaponData[wName] = {
-            Recoil = wData.Recoil and {
-                Up = wData.Recoil.Up,
-                Side = wData.Recoil.Side,
-                AimScale = wData.Recoil.AimScale,
-                Return = wData.Recoil.Return
-            },
-            Bloom = wData.Bloom and {
-                Air = wData.Bloom.Air,
-                Move = wData.Bloom.Move,
-                Max = wData.Bloom.Max,
-                Recovery = wData.Bloom.Recovery,
-                Hip = wData.Bloom.Hip,
-                PerShot = wData.Bloom.PerShot,
-                Aim = wData.Bloom.Aim
-            },
-            Fire = wData.Fire and {
-                RPM = wData.Fire.RPM,
-                Mode = wData.Fire.Mode
-            },
-            Ammo = wData.Ammo and {
-                ReloadTime = wData.Ammo.ReloadTime,
-                Mag = wData.Ammo.Mag
-            },
-            Handling = wData.Handling and {
-                HitboxScale = wData.Handling.HitboxScale,
-                EquipTime = wData.Handling.EquipTime
-            }
-        }
-    end
-end
-
-local OriginalGlobal = { InfiniteAmmo = false }
-local WeaponsConfig = nil
-pcall(function()
-    if Weapons then
-        local cfg = Weapons:WaitForChild("Config", 5)
-        if cfg then WeaponsConfig = require(cfg) end
-    end
-end)
-
-local function makeWritable(tbl)
-    if typeof(tbl) ~= "table" then return end
-    if typeof(setreadonly) == "function" then
-        pcall(setreadonly, tbl, false)
-    elseif typeof(make_writeable) == "function" then
-        pcall(make_writeable, tbl)
-    end
-end
-
-local function ApplyWeaponMods()
-    if not WeaponData then return end
-    local cfg = Hub.Settings
-
-    for wName, wData in pairs(WeaponData) do
-        local orig = OriginalWeaponData[wName]
-        if orig then
-            -- 1. Zero Recoil
-            if wData.Recoil then
-                makeWritable(wData.Recoil)
-                if cfg.NoRecoil then
-                    wData.Recoil.Up = 0
-                    wData.Recoil.Side = 0
-                    wData.Recoil.AimScale = 0
-                else
-                    wData.Recoil.Up = orig.Recoil.Up
-                    wData.Recoil.Side = orig.Recoil.Side
-                    wData.Recoil.AimScale = orig.Recoil.AimScale
-                end
-            end
-
-            -- 2. Zero Spread / Bloom
-            if wData.Bloom then
-                makeWritable(wData.Bloom)
-                if cfg.NoSpread then
-                    wData.Bloom.Air = 0
-                    wData.Bloom.Move = 0
-                    wData.Bloom.Max = 0
-                    wData.Bloom.Hip = 0
-                    wData.Bloom.PerShot = 0
-                    wData.Bloom.Aim = 0
-                    wData.Bloom.Recovery = 100
-                else
-                    wData.Bloom.Air = orig.Bloom.Air
-                    wData.Bloom.Move = orig.Bloom.Move
-                    wData.Bloom.Max = orig.Bloom.Max
-                    wData.Bloom.Hip = orig.Bloom.Hip
-                    wData.Bloom.PerShot = orig.Bloom.PerShot
-                    wData.Bloom.Aim = orig.Bloom.Aim
-                    wData.Bloom.Recovery = orig.Bloom.Recovery
-                end
-            end
-
-            -- 3. Full Auto, Zero Bolt Pause & Adjustable RPM
-            if wData.Fire and orig.Fire then
-                makeWritable(wData.Fire)
-                wData.Fire.Mode = "Auto"
-                wData.Fire.RPM = cfg.RPM or 900
-                if orig.Fire.BoltTime ~= nil then
-                    wData.Fire.BoltTime = 0.001      -- Instant cycle for bolt-action rifles & shotguns
-                end
-                if orig.Fire.SwapCooldown ~= nil then
-                    wData.Fire.SwapCooldown = 0   -- Remove weapon swap pause
-                end
-                if orig.Fire.Burst ~= nil then
-                    wData.Fire.Burst = nil        -- Convert burst to true continuous full auto
-                end
-                if orig.Fire.BurstDelay ~= nil then
-                    wData.Fire.BurstDelay = 0     -- Remove burst pause
-                end
-            end
-
-            -- 4. Fast Reload
-            if wData.Ammo then
-                makeWritable(wData.Ammo)
-                local origReload = (orig.Ammo and orig.Ammo.ReloadTime) or 1.5
-                wData.Ammo.ReloadTime = cfg.FastReload and 0.05 or origReload
-                if orig.Ammo and orig.Ammo.Mag then
-                    wData.Ammo.Mag = orig.Ammo.Mag
-                end
-                if orig.Ammo and orig.Ammo.MaxMag then
-                    wData.Ammo.MaxMag = orig.Ammo.MaxMag
-                end
-            end
-
-            -- 5. Fast Equip
-            if wData.Handling then
-                makeWritable(wData.Handling)
-                wData.Handling.EquipTime = cfg.FastEquip and 0 or orig.Handling.EquipTime
-            end
-        end
-    end
-
-    -- Infinite Ammo
-    if WeaponsConfig and WeaponsConfig.Global then
-        makeWritable(WeaponsConfig.Global)
-        WeaponsConfig.Global.InfiniteAmmo = cfg.InfiniteAmmo and true or OriginalGlobal.InfiniteAmmo
-    end
-
-    -- ClientState mods
-    if ClientState then
-        if cfg.NoSpread then
-            ClientState.SpreadMultiplier = 0
-            ClientState.Spread = 0
-            ClientState.SpreadRest = 0
-        else
-            ClientState.SpreadMultiplier = 1
-        end
-
-        if cfg.NoRecoil then
-            ClientState.RecoilScale = 0
-            pcall(function()
-                if ClientState.RecoilKey then
-                    local k = ClientState.RecoilKey()
-                    if k then rawset(ClientState, k, dummyRecoilFn) end
-                end
-            end)
-        else
-            ClientState.RecoilScale = 1
-        end
-    end
-end
-Hub.ApplyWeaponMods = ApplyWeaponMods
-task.spawn(function()
-    task.wait(0.1)
-    pcall(ApplyWeaponMods)
-end)
-
-
--- Re-apply weapon mods whenever player equips a tool
-task.spawn(function()
-    local function cleanToolAttributes(tool)
-        if not tool or not tool:IsA("Tool") then return end
-        local orig = OriginalWeaponData[tool.Name]
-        if orig and orig.Ammo and orig.Ammo.Mag then
-            if tool:GetAttribute("MagSize") == 999 then
-                tool:SetAttribute("MagSize", orig.Ammo.Mag)
-            end
-            if tool:GetAttribute("Ammo") == 999 then
-                tool:SetAttribute("Ammo", orig.Ammo.Mag)
-            end
-        end
-    end
-
-    local function hookCharacter(char)
-        if not char then return end
-        char.ChildAdded:Connect(function(child)
-            if child:IsA("Tool") then
-                task.wait(0.05)
-                pcall(ApplyWeaponMods)
-                cleanToolAttributes(child)
-            end
-        end)
-    end
-    if LocalPlayer.Character then
-        hookCharacter(LocalPlayer.Character)
-        local cur = LocalPlayer.Character:FindFirstChildOfClass("Tool")
-        if cur then cleanToolAttributes(cur) end
-    end
-    LocalPlayer.CharacterAdded:Connect(hookCharacter)
-end)
-
-local cachedFireFunction = nil
-local lastFireScanTick = 0
-local function getActiveFireFunction()
-    if cachedFireFunction and typeof(cachedFireFunction) == "function" then
-        return cachedFireFunction
-    end
-
-    local nowTick = os.clock()
-    if nowTick - lastFireScanTick < 2.0 then
-        return nil
-    end
-    lastFireScanTick = nowTick
-    cachedFireFunction = nil
-
-    local fns = {}
-    if typeof(filtergc) == "function" then
-        pcall(function() fns = filtergc("function", { Name = "fire" }) end)
-    end
-    if (not fns or #fns == 0) and typeof(getgc) == "function" then
-        pcall(function()
-            for _, v in ipairs(getgc(false)) do
-                if typeof(v) == "function" and islclosure(v) then
-                    local info = debug.getinfo(v)
-                    if info and (info.name == "fire" or (info.source and info.source:find("WeaponClient"))) then
-                        table.insert(fns, v)
-                    end
-                end
-            end
-        end)
-    end
-
-    for _, v in ipairs(fns or {}) do
-        if typeof(v) == "function" and islclosure(v) then
-            local upvals = debug.getupvalues(v)
-            local hasClientState = false
-            local hasFireConfig = false
-            for _, upv in pairs(upvals) do
-                if typeof(upv) == "table" then
-                    if upv.Aiming ~= nil or upv.Stamina ~= nil or upv.LastShot ~= nil then
-                        hasClientState = true
-                    elseif upv.Fire and upv.Fire.RPM then
-                        hasFireConfig = true
-                    end
-                end
-            end
-            if hasClientState and hasFireConfig then
-                cachedFireFunction = v
-                return v
-            end
-        end
-    end
-    return nil
-end
-
--- Reset fire function cache on tool equip
-task.spawn(function()
-    local function BindEquip(char)
-        if not char then return end
-        char.ChildAdded:Connect(function(child)
-            if child:IsA("Tool") then
-                cachedFireFunction = nil
-                lastFireScanTick = 0
-            end
-        end)
-    end
-    if LocalPlayer.Character then BindEquip(LocalPlayer.Character) end
-    LocalPlayer.CharacterAdded:Connect(BindEquip)
-end)
-
-
 -- ================================================
--- 🔫 CROSS-PLATFORM UNIVERSAL WEAPON FIRING ENGINE
--- Fully supports PC, iOS Touch, and Android Touch
--- ================================================
-local function UniversalFireShot(targetPos, targetChar, targetPart)
-    local now = os.clock()
-    -- 1. Try invoking cached weaponclient internal fire closure
-    local fireFn = getActiveFireFunction()
-    if fireFn then
-        local ok = pcall(fireFn, now)
-        if ok then return true end
-    end
-
-    -- 2. Native Urban Reload Controls.Press (smooth, non-stuttering game engine firing)
-    if Controls and Controls.Press then
-        pcall(function()
-            Controls.Press("Fire", true)
-            task.delay(0.04, function()
-                pcall(Controls.Press, "Fire", false)
-            end)
-        end)
-        return true
-    end
-
-    -- 3. Tool activate (fires naturally through Roblox Tool system on all platforms)
-    local char = LocalPlayer.Character
-    local tool = char and char:FindFirstChildOfClass("Tool")
-    if tool and tool:IsA("Tool") then
-        pcall(function() tool:Activate() end)
-        return true
-    end
-
-    -- 3. Direct packet fallback via FireRemote (Packet Spoofing 100% Headshot)
-    if FireRemote then
-        pcall(function()
-            local camPos = Camera.CFrame.Position
-            local dir = (targetPos and (targetPos - camPos).Unit) or Camera.CFrame.LookVector
-            local bone = Hub.Settings.SilentAimTargetPart or "Head"
-            local hitPart = targetPart or (targetChar and targetChar:FindFirstChild(bone)) or (targetChar and targetChar:FindFirstChild("Head"))
-            local hitPos = targetPos or (hitPart and hitPart.Position) or (camPos + dir * 100)
-            FireRemote:FireServer(
-                camPos,
-                dir,
-                targetChar,
-                bone,
-                hitPos,
-                hitPart,
-                nil,
-                nil,
-                1,
-                math.random(1000, 999999),
-                camPos,
-                dir,
-                hitPos
-            )
-        end)
-        return true
-    end
-
-    -- 4. PC Mouse press fallback
-    if not isMobileDevice and typeof(mouse1press) == "function" then
-        pcall(function()
-            mouse1press()
-            task.delay(0.04, mouse1release)
-        end)
-        return true
-    end
-    return false
-end
-
--- ================================================
--- ⚡ MAIN COMBAT RENDERSTEPPED LOOP (FOV Lock & Auto Shoot)
+-- ⚡ MAIN COMBAT RENDERSTEPPED LOOP (FOV & TARGET SCAN ONLY)
 -- ================================================
 Hub.Connections.VenyxRenderStep = RunService.RenderStepped:Connect(function()
     if not (Hub and Hub.Running) then
         if fovCircle then fovCircle.Visible = false end
-        if targetTracer then targetTracer.Visible = false end
         return
     end
 
     local cfg = Hub.Settings
     local aimCenter = GetAimCenter()
 
-    -- ล็อกค่า No Recoil และ No Spread ให้กล้องนิ่งสนิท 100% ทุกเฟรม
-    if ClientState then
-        if cfg.NoSpread then
-            ClientState.SpreadMultiplier = 0
-            ClientState.Spread = 0
-            ClientState.SpreadRest = 0
-        end
-        if cfg.NoRecoil then
-            ClientState.RecoilScale = 0
-            pcall(function()
-                local k = ClientState.RecoilKey and ClientState.RecoilKey()
-                if k and rawget(ClientState, k) ~= dummyRecoilFn then
-                    rawset(ClientState, k, dummyRecoilFn)
-                end
-            end)
-        end
-    end
+    LockedTarget = cfg.SilentAim and GetBestFOVTarget() or nil
 
-    -- ซิงค์ Hitboxes
-    if ClientHitboxes and ClientHitboxes.Refresh then
-        pcall(ClientHitboxes.Refresh)
-    end
-
-    LockedTarget = GetBestFOVTarget()
-
-    -- อัปเดตพิกัดเป้าหมาย (รองรับทั้ง SilentAim และ AutoShoot)
-    if (cfg.SilentAim or cfg.AutoShoot) and LockedTarget then
-        _G.UrbanReloadSilentAimTarget = LockedTarget.Position
-        _G.UrbanReloadSilentAimChar = LockedTarget.Character
-        _G.UrbanReloadSilentAimPart = LockedTarget.Part
-    else
-        _G.UrbanReloadSilentAimTarget = nil
-        _G.UrbanReloadSilentAimChar = nil
-        _G.UrbanReloadSilentAimPart = nil
-    end
-
-    -- แสดง/ซ่อน FOV Circle
     if fovCircle then
-        if cfg.ShowFOV then
+        if cfg.SilentAim and cfg.ShowFOV then
             fovCircle.Position = aimCenter
-            fovCircle.Radius = cfg.FOVRadius or 180
-            fovCircle.Color = LockedTarget and Color3.fromRGB(255, 50, 70) or (cfg.FOVColor or Color3.fromRGB(0, 255, 200))
+            fovCircle.Radius = math.clamp(cfg.FOVRadius or 75, 25, 160)
+            fovCircle.Color = LockedTarget and Color3.fromRGB(255, 80, 95) or (cfg.FOVColor or Color3.fromRGB(0, 255, 200))
             fovCircle.Visible = true
         else
             fovCircle.Visible = false
         end
     end
-
-    -- แสดง/ซ่อน Tracer Line
-    if targetTracer then
-        if cfg.ShowFOV and LockedTarget and LockedTarget.ScreenPos then
-            targetTracer.Visible = true
-            targetTracer.From = aimCenter
-            targetTracer.To = LockedTarget.ScreenPos
-        else
-            targetTracer.Visible = false
-        end
-    end
-
-    -- ระบบ Auto Shoot (ตรวจจับศัตรูในวง FOV แล้วลั่นไกทันทีโดยไม่ต้องคลิกขวาเล็ง - รองรับทั้ง PC & Mobile)
-    if cfg.AutoShoot and LockedTarget then
-        local targetChar = LockedTarget.Character
-        local isTargetSafe = IsPlayerInvulnerable(targetChar, LockedTarget.Player)
-        local isSelfSafe = IsPlayerInvulnerable(LocalPlayer.Character, LocalPlayer)
-
-        if not isTargetSafe and not isSelfSafe then
-            local now = os.clock()
-            local isBusy = ClientState and (ClientState.Reloading or ClientState.Rolling or ClientState.CaseRolling)
-            local myChar = LocalPlayer.Character
-            local tool = myChar and myChar:FindFirstChildOfClass("Tool")
-
-            if (not isBusy or Hub.Settings.AlwaysShoot) and tool then
-                local currentRPM = cfg.RPM or 900
-                local shotInterval = (60 / currentRPM) + ((cfg.AutoShootDelay or 0) / 1000)
-
-                if now - lastAutoShotTime >= shotInterval then
-                    lastAutoShotTime = now
-                    UniversalFireShot(LockedTarget.Position, LockedTarget.Character, LockedTarget.Part)
-                end
-            end
-        end
-    end
 end)
-
-
-
 
 -- ================================================
 -- 📱 CROSS-PLATFORM DEVICE DETECTION
--- คอม: ใช้เมาส์และคีย์บอร์ดปกติตามระบบเกม 100%
--- มือถือ: ใช้ปุ่มสัมผัสตามระบบเกม 100% ไม่ดักจับการหันมุมกล้อง
 -- ================================================
 local isPC = UserInputService.KeyboardEnabled and UserInputService.MouseEnabled
 local isMobile = not isPC
 
 -- ================================================
--- 🔄 8. HEARTBEAT / RENDERSTEPPED CORE LOOP (OPTIMIZED)
+-- 🔄 8. HEARTBEAT / RENDERSTEPPED CORE LOOP (OPTIONAL STAMINA ONLY)
 -- ================================================
-local _cachedHitmarker = nil
-local _lastDamageCheck = 0
-
-Hub.Connections.CoreEnforcer = RunService.RenderStepped:Connect(function(dt)
+Hub.Connections.CoreEnforcer = RunService.RenderStepped:Connect(function()
     if not Hub.Running then return end
 
-    if ClientState then
-        if Hub.Settings.InfiniteStamina then
-            ClientState.Stamina = ClientState.StaminaMax or 150
-            ClientState.Exhausted = false
-            ClientState.JumpCost = 0
-        end
-        ClientState.Frozen = false
-
-        if Hub.Settings.NoSpread then
-            ClientState.SpreadMultiplier = 0
-            ClientState.Spread = 0
-            ClientState.SpreadRest = 0
-        end
-        if Hub.Settings.NoRecoil then
-            ClientState.RecoilScale = 0
-        end
-
-        -- 🛡️ UI Text Size Protection (ป้องกันขนาดตัวอักษรของ HUD หดเล็กลง)
-        local pGui = LocalPlayer:FindFirstChild("PlayerGui")
-        local wh = pGui and pGui:FindFirstChild("WeaponHUD", true)
-        if wh then
-            local ap = wh:FindFirstChild("AmmoPanel", true)
-            if ap then
-                local wn = ap:FindFirstChild("WeaponName")
-                if wn then
-                    local c = wn:FindFirstChildOfClass("UITextSizeConstraint")
-                    if c and c.MaxTextSize < 16 then
-                        c.MaxTextSize = 16
-                    end
-                end
-                local ammo = ap:FindFirstChild("Ammo")
-                if ammo then
-                    local c = ammo:FindFirstChildOfClass("UITextSizeConstraint")
-                    if c and c.MaxTextSize < 42 then
-                        c.MaxTextSize = 42
-                    end
-                end
-            end
-        end
-
-        if Hub.Settings.AlwaysShoot then
-            ClientState.Rolling = false
-            ClientState.CaseRolling = false
-        end
+    if ClientState and Hub.Settings.InfiniteStamina then
+        ClientState.Stamina = ClientState.StaminaMax or 150
+        ClientState.Exhausted = false
+        ClientState.JumpCost = 0
     end
 end)
-
--- ================================================
--- ⚡ 8.2 AUTO RESPAWN & FAST RESET ENGINE
--- Key X instant respawn + bypass death cooldown
--- ================================================
-local function ForceRespawnPlayer()
-    pcall(function()
-        local rep = game:GetService("ReplicatedStorage")
-        if rep:FindFirstChild("Events") and rep.Events:FindFirstChild("ForceRespawn") then
-            rep.Events.ForceRespawn:FireServer()
-        end
-        if rep:FindFirstChild("Remotes") and rep.Remotes:FindFirstChild("Respawn") then
-            rep.Remotes.Respawn:FireServer()
-        end
-        local char = LocalPlayer.Character
-        local hum = char and char:FindFirstChildOfClass("Humanoid")
-        if hum then
-            hum.Health = 0
-        end
-        local pg = LocalPlayer:FindFirstChild("PlayerGui")
-        local gu = pg and pg:FindFirstChild("GiveUp")
-        local guBtn = gu and gu:FindFirstChild("Button", true)
-        if guBtn and guBtn:IsA("GuiButton") and gu.Enabled then
-            pcall(function() firesignal(guBtn.Activated) end)
-            pcall(function() firesignal(guBtn.MouseButton1Click) end)
-        end
-    end)
-end
-Hub.ForceRespawnPlayer = ForceRespawnPlayer
-
-local respawnKeyConn = UserInputService.InputBegan:Connect(function(input, gpe)
-    if gpe then return end
-    if not Hub.Running then return end
-    if Hub.Settings.AutoRespawn and input.KeyCode == (Hub.Settings.RespawnKey or Enum.KeyCode.X) then
-        ForceRespawnPlayer()
-        if Hub.Fluent then
-            Hub.Fluent:Notify({
-                Title = "KrakenHub",
-                Content = "เกิดใหม่ทันทีเรียบร้อยแล้ว",
-                Duration = 2
-            })
-        end
-    end
-end)
-table.insert(Hub.Connections, respawnKeyConn)
-
-local _charRespawnConns = {}
-local function MonitorCharacterForRespawn(char)
-    if not char then return end
-    for _, c in ipairs(_charRespawnConns) do
-        pcall(function() c:Disconnect() end)
-    end
-    table.clear(_charRespawnConns)
-
-    local hum = char:WaitForChild("Humanoid", 5)
-    if hum then
-        local diedConn = hum.Died:Connect(function()
-            if Hub.Running and Hub.Settings.AutoRespawn then
-                task.wait(0.25)
-                ForceRespawnPlayer()
-            end
-        end)
-        table.insert(_charRespawnConns, diedConn)
-        table.insert(Hub.Connections, diedConn)
-    end
-    local attrConn = char:GetAttributeChangedSignal("Downed"):Connect(function()
-        if Hub.Running and Hub.Settings.AutoRespawn and char:GetAttribute("Downed") == true then
-            task.wait(0.25)
-            ForceRespawnPlayer()
-        end
-    end)
-    table.insert(_charRespawnConns, attrConn)
-    table.insert(Hub.Connections, attrConn)
-end
-if LocalPlayer.Character then MonitorCharacterForRespawn(LocalPlayer.Character) end
-local charAddedConn = LocalPlayer.CharacterAdded:Connect(MonitorCharacterForRespawn)
-table.insert(Hub.Connections, charAddedConn)
-
--- ================================================
--- 👤 9.1 CHARACTER NAME HIDER ENGINE
--- ================================================
-local OriginalDisplayName = nil
-local function ApplyNametagVisibility(hide)
-    pcall(function()
-        local char = LocalPlayer.Character
-        if not char then return end
-
-        local nt = char:FindFirstChild("NameTag")
-        if nt then
-            nt.Enabled = not hide
-            local nom = nt:FindFirstChild("Nom")
-            if nom then nom.Visible = not hide end
-            local plate = nt:FindFirstChild("Plate")
-            if plate then plate.Visible = not hide end
-        end
-
-        local hum = char:FindFirstChildOfClass("Humanoid")
-        if hum then
-            if hide then
-                if not OriginalDisplayName and hum.DisplayName ~= "" then
-                    OriginalDisplayName = hum.DisplayName
-                end
-                hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-                hum.NameDisplayDistance = 0
-            else
-                hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
-                hum.NameDisplayDistance = 100
-                if OriginalDisplayName then
-                    hum.DisplayName = OriginalDisplayName
-                end
-            end
-        end
-    end)
-end
-
-local function SetHideCharacterName(enable)
-    Hub.Settings.HideCharacterName = enable
-    ApplyNametagVisibility(enable)
-end
-Hub.SetHideCharacterName = SetHideCharacterName
-Hub.ApplyNametagVisibility = ApplyNametagVisibility
-
--- Auto re-apply on respawn
-local nameHiderConn = LocalPlayer.CharacterAdded:Connect(function(char)
-    if Hub.Running and Hub.Settings.HideCharacterName then
-        task.wait(0.2)
-        ApplyNametagVisibility(true)
-        local childConn = char.ChildAdded:Connect(function(child)
-            if Hub.Running and Hub.Settings.HideCharacterName and child.Name == "NameTag" then
-                task.wait(0.05)
-                ApplyNametagVisibility(true)
-            end
-        end)
-        table.insert(Hub.Connections, childConn)
-    end
-end)
-table.insert(Hub.Connections, nameHiderConn)
 
 -- ==============================================================
--- 🛡️ 9.5 BULLETPROOF ANTI-AFK ENGINE (กันหลุด 100% ใช้งานได้จริง)
--- Triple-Guard Protection:
--- 1. Disables all native CoreGui Idled connections via getconnections
--- 2. Intercepts Idled event and simulates VirtualUser click to reset idle timer
--- 3. Background heartbeat every 120s keeps connection alive even when window minimized
+-- 🛡️ 9.5 CLEAN ANTI-AFK ENGINE (VirtualUser only, zero CoreGui hook)
 -- ==============================================================
 local VirtualUser = game:GetService("VirtualUser")
 local _antiAfkConnection = nil
-local _disabledIdledConns = {}
-
-local function DisableNativeIdled()
-    pcall(function()
-        if typeof(getconnections) == "function" then
-            for _, conn in ipairs(getconnections(LocalPlayer.Idled)) do
-                if conn.Function ~= nil or conn.State ~= nil then
-                    if conn.Disable then
-                        conn:Disable()
-                        table.insert(_disabledIdledConns, conn)
-                    elseif conn.Disconnect then
-                        conn:Disconnect()
-                    end
-                end
-            end
-        end
-    end)
-end
 
 local function InitAntiAFK()
-    DisableNativeIdled()
-
     if not _antiAfkConnection then
         _antiAfkConnection = LocalPlayer.Idled:Connect(function()
             if Hub and Hub.Running and Hub.Settings and Hub.Settings.AntiAFK then
@@ -2112,12 +1509,10 @@ local function InitAntiAFK()
 end
 pcall(InitAntiAFK)
 
--- Continuous Keep-Alive Heartbeat (Runs every 120s - completely prevents idle detection even when minimized)
 task.spawn(function()
-    while Hub and Hub.Running do
+    while Hub and Hub.Running and genv[_gk.sk] == SCRIPT_ID do
         task.wait(120)
-        if Hub.Settings and Hub.Settings.AntiAFK then
-            DisableNativeIdled()
+        if Hub.Running and Hub.Settings and Hub.Settings.AntiAFK then
             pcall(function()
                 VirtualUser:CaptureController()
                 VirtualUser:ClickButton2(Vector2.zero)
@@ -2147,7 +1542,12 @@ local function MakePlayerESP(player)
         Highlight = nil,
     }
 
-    local fontId = (Drawing and Drawing.Fonts and Drawing.Fonts[Hub.Settings.ESPFont]) or 0
+    local fontId = 0
+    pcall(function()
+        if Drawing and Drawing.Fonts and Drawing.Fonts[Hub.Settings.ESPFont] then
+            fontId = Drawing.Fonts[Hub.Settings.ESPFont]
+        end
+    end)
     local fontSize = Hub.Settings.ESPFontSize or 13
     local subSize = math.max(10, fontSize - 2)
 
@@ -2256,26 +1656,251 @@ local function GetFormattedWeaponName(rawName)
     return cached
 end
 
-Hub.Connections.ESPUpdate = RunService:BindToRenderStep("KrakenESP", Enum.RenderPriority.Camera.Value + 1, function()
-    if not Hub.Running then return end
+local SAFE_ESP_COLOR = Color3.fromRGB(0, 255, 120)
+local SAFE_OUTLINE_COLOR = Color3.fromRGB(0, 255, 160)
+local DEFAULT_BOX_COLOR = Color3.fromRGB(255, 60, 60)
+local DEFAULT_CHAMS_COLOR = Color3.fromRGB(255, 35, 35)
+local DEFAULT_CHAMS_OUTLINE = Color3.fromRGB(255, 45, 45)
+local DEFAULT_NAME_COLOR = Color3.fromRGB(255, 255, 255)
+local DEFAULT_WEAPON_COLOR = Color3.fromRGB(255, 215, 80)
+local DEFAULT_TRACER_COLOR = Color3.fromRGB(0, 200, 255)
+local getServerTimeNowFn = Workspace.GetServerTimeNow
+local isMobileDevice = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local lastMobileEspTick = 0
 
-    local function hideESP(obj)
-        if obj.BoxOutline then obj.BoxOutline.Visible = false end
-        if obj.Box then obj.Box.Visible = false end
-        if obj.Name then obj.Name.Visible = false end
-        if obj.Health then obj.Health.Visible = false end
-        if obj.Dist then obj.Dist.Visible = false end
-        if obj.Weapon then obj.Weapon.Visible = false end
-        if obj.Tracer then obj.Tracer.Visible = false end
-        if obj.HealthBarOutline then obj.HealthBarOutline.Visible = false end
-        if obj.HealthBar then obj.HealthBar.Visible = false end
-        if obj.Highlight and obj.Highlight.Enabled then
+local function hideESP(obj)
+    if obj.BoxOutline then obj.BoxOutline.Visible = false end
+    if obj.Box then obj.Box.Visible = false end
+    if obj.Name then obj.Name.Visible = false end
+    if obj.Health then obj.Health.Visible = false end
+    if obj.Dist then obj.Dist.Visible = false end
+    if obj.Weapon then obj.Weapon.Visible = false end
+    if obj.Tracer then obj.Tracer.Visible = false end
+    if obj.HealthBarOutline then obj.HealthBarOutline.Visible = false end
+    if obj.HealthBar then obj.HealthBar.Visible = false end
+    if obj.Highlight and obj.Highlight.Enabled then
+        obj.Highlight.Enabled = false
+        obj.Highlight.Adornee = nil
+    end
+end
+
+local function RenderESPFrame()
+    local cam = GetCamera()
+    if not cam then return end
+
+    local fontId = 0
+    if Drawing and Drawing.Fonts then
+        fontId = Drawing.Fonts[Hub.Settings.ESPFont] or 0
+    end
+    local fontSize = Hub.Settings.ESPFontSize or 14
+    local subSize = math.max(10, fontSize - 2)
+
+    local camPos = cam.CFrame.Position
+    local maxDist = Hub.Settings.ESPMaxDistance or 650
+    local maxDistSq = maxDist * maxDist
+    local vp = cam.ViewportSize
+    local vpX = vp.X
+    local vpY = vp.Y
+    local tracerOrigin = Vector2.new(vpX * 0.5, vpY)
+    local okT, sTime = pcall(getServerTimeNowFn, Workspace)
+    if not okT then sTime = nil end
+
+    for player, obj in pairs(Hub.ESP) do
+        if player == LocalPlayer or (Hub.Settings.ESPTeamCheck and player.Team and LocalPlayer.Team and player.Team == LocalPlayer.Team) then
+            hideESP(obj)
+            continue
+        end
+
+        local char = player.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        local head = char and char:FindFirstChild("Head")
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+        local isDowned = (char and char:GetAttribute("Downed") == true)
+        if not root or not head or not hum or (hum.Health <= 0 and not isDowned) then
+            hideESP(obj)
+            continue
+        end
+
+        local rootPos = root.Position
+        local dx, dy, dz = camPos.X - rootPos.X, camPos.Y - rootPos.Y, camPos.Z - rootPos.Z
+        local distSq = dx * dx + dy * dy + dz * dz
+        if distSq > maxDistSq then
+            hideESP(obj)
+            continue
+        end
+
+        local dist = math.sqrt(distSq)
+        local isImmune = IsPlayerInvulnerable(char, player, sTime)
+
+        -- 0. Glowing Body Chams (Capped to 200 studs, disabled if low-end fillrate needed)
+        if Hub.Settings.ESPChams and obj.Highlight and dist <= 200 then
+            if obj.Highlight.Adornee ~= char then
+                obj.Highlight.Adornee = char
+            end
+            if not obj.Highlight.Parent or not obj.Highlight.Parent.Parent then
+                pcall(function() obj.Highlight.Parent = GetDrawingGui() end)
+            end
+            obj.Highlight.FillColor = isImmune and SAFE_ESP_COLOR or (Hub.Settings.ChamsColor or DEFAULT_CHAMS_COLOR)
+            obj.Highlight.OutlineColor = isImmune and SAFE_OUTLINE_COLOR or (Hub.Settings.ChamsOutlineColor or DEFAULT_CHAMS_OUTLINE)
+            obj.Highlight.FillTransparency = Hub.Settings.ChamsTransparency or 0.78
+            obj.Highlight.OutlineTransparency = 0.25
+            if not obj.Highlight.Enabled then
+                obj.Highlight.Enabled = true
+            end
+        elseif obj.Highlight and obj.Highlight.Enabled then
             obj.Highlight.Enabled = false
             obj.Highlight.Adornee = nil
         end
-    end
 
-    -- ตรวจสอบว่ามีการเปิดใช้งานฟังก์ชัน ESP ตัวใดตัวหนึ่งอยู่หรือไม่ (ทำงานแยกอิสระ ไม่ต้องเปิด PlayerESP ก่อน)
+        local headHalfY = (head.Size and head.Size.Y * 0.5) or 0.6
+        local topWorld = head.Position + Vector3.new(0, headHalfY + 0.15, 0)
+        local bottomWorld = rootPos - Vector3.new(0, 2.75, 0)
+
+        local topScreen, topDepth = WorldToViewport(topWorld)
+        local bottomScreen, bottomDepth = WorldToViewport(bottomWorld)
+
+        local isFront = (topDepth > 0 and bottomDepth > 0)
+        local boxH = math.abs(bottomScreen.Y - topScreen.Y)
+        local boxW = math.clamp(math.floor(boxH * 0.46), 4, 300)
+        local centerX = topScreen.X
+        local boxX = centerX - boxW * 0.5
+        local boxY = topScreen.Y
+        local onScreen2D = isFront and (boxH >= 3) and (boxX + boxW >= -25) and (boxX <= vpX + 25) and (boxY + boxH >= -25) and (boxY <= vpY + 25)
+
+        if onScreen2D then
+            local showBox = ((Hub.Settings.ESPBox == true) or (Hub.Settings.PlayerESP == true))
+            if obj.BoxOutline then
+                obj.BoxOutline.Visible = showBox
+                if showBox then
+                    obj.BoxOutline.Position = Vector2.new(boxX - 1, boxY - 1)
+                    obj.BoxOutline.Size = Vector2.new(boxW + 2, boxH + 2)
+                end
+            end
+
+            if obj.Box then
+                obj.Box.Visible = showBox
+                if showBox then
+                    obj.Box.Position = Vector2.new(boxX, boxY)
+                    obj.Box.Size = Vector2.new(boxW, boxH)
+                    obj.Box.Color = isImmune and SAFE_ESP_COLOR or (Hub.Settings.BoxColor or DEFAULT_BOX_COLOR)
+                end
+            end
+
+            local distMeters = math.floor(dist * 0.28)
+            local nameStr = player.DisplayName
+            if Hub.Settings.ESPNameMode == "Username" then
+                nameStr = player.Name
+            elseif Hub.Settings.ESPNameMode == "Both" then
+                nameStr = player.DisplayName .. " (@" .. player.Name .. ")"
+            end
+
+            local showName = (Hub.Settings.ESPName == true) or (Hub.Settings.PlayerESP == true)
+            local showDist = (Hub.Settings.ESPDistance == true)
+            local headerText = ""
+            if showName and showDist then
+                headerText = nameStr .. "  [" .. distMeters .. "m]"
+            elseif showName then
+                headerText = nameStr
+            elseif showDist then
+                headerText = distMeters .. "m"
+            end
+
+            if headerText ~= "" then
+                obj.Name.Visible = true
+                obj.Name.Font = fontId
+                obj.Name.Size = fontSize
+                obj.Name.Position = Vector2.new(centerX, boxY - (fontSize + 3))
+                obj.Name.Text = headerText
+                obj.Name.Color = isImmune and SAFE_ESP_COLOR or (Hub.Settings.NameColor or DEFAULT_NAME_COLOR)
+            else
+                obj.Name.Visible = false
+            end
+            if obj.Dist then obj.Dist.Visible = false end
+
+            local hp = math.clamp(math.floor((hum.Health / math.max(hum.MaxHealth, 1)) * 100), 0, 100)
+            local hpColor = GetHealthColor(hp)
+
+            if Hub.Settings.ESPHealthBar then
+                local barW = 3
+                local barOutlineW = barW + 2
+                local barX = boxX - barOutlineW - 3
+                local currentBarH = math.clamp(math.floor(boxH * (hp / 100)), 1, math.max(1, boxH))
+
+                obj.HealthBarOutline.Visible = true
+                obj.HealthBarOutline.Position = Vector2.new(barX, boxY - 1)
+                obj.HealthBarOutline.Size = Vector2.new(barOutlineW, boxH + 2)
+
+                obj.HealthBar.Visible = true
+                obj.HealthBar.Position = Vector2.new(barX + 1, (boxY + boxH) - currentBarH)
+                obj.HealthBar.Size = Vector2.new(barW, currentBarH)
+                obj.HealthBar.Color = hpColor
+
+                if Hub.Settings.ESPHealth and hp < 100 then
+                    obj.Health.Visible = true
+                    obj.Health.Font = fontId
+                    obj.Health.Size = math.max(10, subSize - 1)
+                    obj.Health.Position = Vector2.new(barX - 22, (boxY + boxH) - currentBarH - 4)
+                    obj.Health.Text = hp .. "%"
+                    obj.Health.Color = hpColor
+                else
+                    obj.Health.Visible = false
+                end
+            else
+                obj.HealthBarOutline.Visible = false
+                obj.HealthBar.Visible = false
+
+                if Hub.Settings.ESPHealth then
+                    obj.Health.Visible = true
+                    obj.Health.Font = fontId
+                    obj.Health.Size = subSize
+                    obj.Health.Position = Vector2.new(centerX, boxY + boxH + 2)
+                    obj.Health.Text = hp .. "% HP"
+                    obj.Health.Color = hpColor
+                else
+                    obj.Health.Visible = false
+                end
+            end
+
+            local tool = char:FindFirstChildOfClass("Tool")
+            if Hub.Settings.ESPWeapon and tool and dist <= 250 then
+                local rawWeaponName = GetFormattedWeaponName(tool.Name)
+                obj.Weapon.Visible = true
+                obj.Weapon.Font = fontId
+                obj.Weapon.Size = subSize
+                local weaponY = (not Hub.Settings.ESPHealthBar and Hub.Settings.ESPHealth) and (boxY + boxH + subSize + 4) or (boxY + boxH + 3)
+                obj.Weapon.Position = Vector2.new(centerX, weaponY)
+                obj.Weapon.Text = rawWeaponName
+                obj.Weapon.Color = DEFAULT_WEAPON_COLOR
+            else
+                obj.Weapon.Visible = false
+            end
+
+            if Hub.Settings.ESPTracers and isFront then
+                obj.Tracer.Visible = true
+                obj.Tracer.From = tracerOrigin
+                obj.Tracer.To = bottomScreen
+                obj.Tracer.Color = isImmune and SAFE_ESP_COLOR or (Hub.Settings.TracerColor or DEFAULT_TRACER_COLOR)
+            else
+                obj.Tracer.Visible = false
+            end
+        else
+            if obj.BoxOutline then obj.BoxOutline.Visible = false end
+            if obj.Box then obj.Box.Visible = false end
+            if obj.Name then obj.Name.Visible = false end
+            if obj.HealthBarOutline then obj.HealthBarOutline.Visible = false end
+            if obj.HealthBar then obj.HealthBar.Visible = false end
+            if obj.Health then obj.Health.Visible = false end
+            if obj.Dist then obj.Dist.Visible = false end
+            if obj.Weapon then obj.Weapon.Visible = false end
+            if obj.Tracer then obj.Tracer.Visible = false end
+        end
+    end
+end
+
+Hub.Connections.ESPUpdate = RunService:BindToRenderStep("KrakenESP", Enum.RenderPriority.Camera.Value + 1, function()
+    if not Hub.Running then return end
+
     local isAnyEspActive = Hub.Settings.PlayerESP
         or Hub.Settings.ESPBox
         or Hub.Settings.ESPChams
@@ -2293,220 +1918,15 @@ Hub.Connections.ESPUpdate = RunService:BindToRenderStep("KrakenESP", Enum.Render
         return
     end
 
-    pcall(function()
-        local fontId = (Drawing and Drawing.Fonts and Drawing.Fonts[Hub.Settings.ESPFont]) or 0
-        local fontSize = Hub.Settings.ESPFontSize or 14
-        local subSize = math.max(10, fontSize - 2)
-
-        local camPos = Camera.CFrame.Position
-        local maxDist = Hub.Settings.ESPMaxDistance or 650
-        local maxDistSq = maxDist * maxDist
-        local vp = Camera.ViewportSize
-        local vpX = vp.X
-        local vpY = vp.Y
-        local tracerOrigin = Vector2.new(vpX * 0.5, vpY)
-        local sTime = nil
-        pcall(function() sTime = workspace:GetServerTimeNow() end)
-
-        for player, obj in pairs(Hub.ESP) do
-            if player == LocalPlayer or (Hub.Settings.ESPTeamCheck and player.Team and LocalPlayer.Team and player.Team == LocalPlayer.Team) then
-                hideESP(obj)
-                continue
-            end
-
-            local char = player.Character
-            local root = char and char:FindFirstChild("HumanoidRootPart")
-            local head = char and char:FindFirstChild("Head")
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
-
-            local isDowned = (char:GetAttribute("Downed") == true)
-            if not root or not head or not hum or (hum.Health <= 0 and not isDowned) then
-                hideESP(obj)
-                continue
-            end
-
-            local rootPos = root.Position
-            local distSq = (camPos.X - rootPos.X)^2 + (camPos.Y - rootPos.Y)^2 + (camPos.Z - rootPos.Z)^2
-            if distSq > maxDistSq then
-                hideESP(obj)
-                continue
-            end
-
-            local dist = math.sqrt(distSq)
-            local isImmune = IsPlayerInvulnerable(char, player, sTime)
-            local safeColor = Color3.fromRGB(0, 255, 120) -- เขียว Neon สำหรับคนติดโล่เกิด/อยู่ใน SafeZone ยิงไม่ได้
-
-            -- 0. Glowing Body Chams (Optimized: capped to 200 studs to prevent mobile/low-end GPU fillrate drops)
-            if Hub.Settings.ESPChams and obj.Highlight and dist <= 200 then
-                if obj.Highlight.Adornee ~= char then
-                    obj.Highlight.Adornee = char
-                end
-                if not obj.Highlight.Parent or not obj.Highlight.Parent.Parent then
-                    pcall(function() obj.Highlight.Parent = GetDrawingGui() end)
-                end
-                obj.Highlight.FillColor = isImmune and safeColor or (Hub.Settings.ChamsColor or Color3.fromRGB(255, 35, 35))
-                obj.Highlight.OutlineColor = isImmune and Color3.fromRGB(0, 255, 160) or (Hub.Settings.ChamsOutlineColor or Color3.fromRGB(255, 45, 45))
-                obj.Highlight.FillTransparency = Hub.Settings.ChamsTransparency or 0.78
-                obj.Highlight.OutlineTransparency = 0.25
-                if not obj.Highlight.Enabled then
-                    obj.Highlight.Enabled = true
-                end
-            elseif obj.Highlight and obj.Highlight.Enabled then
-                obj.Highlight.Enabled = false
-                obj.Highlight.Adornee = nil
-            end
-
-            local headHalfY = (head.Size and head.Size.Y * 0.5) or 0.6
-            local topWorld = head.Position + Vector3.new(0, headHalfY + 0.15, 0)
-            local bottomWorld = root.Position - Vector3.new(0, 2.75, 0)
-
-            local topScreen, topDepth = WorldToViewport(topWorld)
-            local bottomScreen, bottomDepth = WorldToViewport(bottomWorld)
-
-            -- Fast 2D Bounding Box Calculation
-            local isFront = (topDepth > 0 and bottomDepth > 0)
-            local boxH = math.abs(bottomScreen.Y - topScreen.Y)
-            local boxW = math.clamp(math.floor(boxH * 0.46), 4, 300)
-            local centerX = topScreen.X
-            local boxX = centerX - boxW * 0.5
-            local boxY = topScreen.Y
-            local onScreen2D = isFront and (boxH >= 3) and (boxX + boxW >= -25) and (boxX <= vpX + 25) and (boxY + boxH >= -25) and (boxY <= vpY + 25)
-
-            if onScreen2D then
-                -- 1. Precision 2D Box with High-Contrast Black Border
-                local showBox = ((Hub.Settings.ESPBox == true) or (Hub.Settings.PlayerESP == true))
-                if obj.BoxOutline then
-                    obj.BoxOutline.Visible = showBox
-                    if showBox then
-                        obj.BoxOutline.Position = Vector2.new(boxX - 1, boxY - 1)
-                        obj.BoxOutline.Size = Vector2.new(boxW + 2, boxH + 2)
-                    end
-                end
-
-                if obj.Box then
-                    obj.Box.Visible = showBox
-                    if showBox then
-                        obj.Box.Position = Vector2.new(boxX, boxY)
-                        obj.Box.Size = Vector2.new(boxW, boxH)
-                        obj.Box.Color = isImmune and safeColor or (Hub.Settings.BoxColor or Color3.fromRGB(255, 60, 60))
-                    end
-                end
-
-                -- 2. Clean Header (Single-line Name + Distance on top of Box)
-                local distMeters = math.floor(dist * 0.28)
-                local nameStr = player.DisplayName
-                if Hub.Settings.ESPNameMode == "Username" then
-                    nameStr = player.Name
-                elseif Hub.Settings.ESPNameMode == "Both" then
-                    nameStr = player.DisplayName .. " (@" .. player.Name .. ")"
-                end
-
-                local showName = (Hub.Settings.ESPName == true) or (Hub.Settings.PlayerESP == true)
-                local showDist = (Hub.Settings.ESPDistance == true)
-                local headerText = ""
-                if showName and showDist then
-                    headerText = nameStr .. "  [" .. distMeters .. "m]"
-                elseif showName then
-                    headerText = nameStr
-                elseif showDist then
-                    headerText = distMeters .. "m"
-                end
-
-                if headerText ~= "" then
-                    obj.Name.Visible = true
-                    obj.Name.Font = fontId
-                    obj.Name.Size = fontSize
-                    obj.Name.Position = Vector2.new(centerX, boxY - (fontSize + 3))
-                    obj.Name.Text = headerText
-                    obj.Name.Color = isImmune and safeColor or (Hub.Settings.NameColor or Color3.fromRGB(255, 255, 255))
-                else
-                    obj.Name.Visible = false
-                end
-                if obj.Dist then obj.Dist.Visible = false end
-
-                -- 3. Standing Vertical Health Bar & HP Text (Left of target, fully independent of 2D Box)
-                local hp = math.clamp(math.floor((hum.Health / math.max(hum.MaxHealth, 1)) * 100), 0, 100)
-                local hpColor = GetHealthColor(hp)
-
-                if Hub.Settings.ESPHealthBar then
-                    local barW = 3
-                    local barOutlineW = barW + 2
-                    local barX = boxX - barOutlineW - 3
-                    local currentBarH = math.clamp(math.floor(boxH * (hp / 100)), 1, math.max(1, boxH))
-
-                    obj.HealthBarOutline.Visible = true
-                    obj.HealthBarOutline.Position = Vector2.new(barX, boxY - 1)
-                    obj.HealthBarOutline.Size = Vector2.new(barOutlineW, boxH + 2)
-
-                    obj.HealthBar.Visible = true
-                    obj.HealthBar.Position = Vector2.new(barX + 1, (boxY + boxH) - currentBarH)
-                    obj.HealthBar.Size = Vector2.new(barW, currentBarH)
-                    obj.HealthBar.Color = hpColor
-
-                    if Hub.Settings.ESPHealth and hp < 100 then
-                        obj.Health.Visible = true
-                        obj.Health.Font = fontId
-                        obj.Health.Size = math.max(10, subSize - 1)
-                        obj.Health.Position = Vector2.new(barX - 22, (boxY + boxH) - currentBarH - 4)
-                        obj.Health.Text = hp .. "%"
-                        obj.Health.Color = hpColor
-                    else
-                        obj.Health.Visible = false
-                    end
-                else
-                    obj.HealthBarOutline.Visible = false
-                    obj.HealthBar.Visible = false
-
-                    if Hub.Settings.ESPHealth then
-                        obj.Health.Visible = true
-                        obj.Health.Font = fontId
-                        obj.Health.Size = subSize
-                        obj.Health.Position = Vector2.new(centerX, boxY + boxH + 2)
-                        obj.Health.Text = hp .. "% HP"
-                        obj.Health.Color = hpColor
-                    else
-                        obj.Health.Visible = false
-                    end
-                end
-
-                -- 4. Clean Weapon Footer (Single-line below Box with cached string)
-                local tool = char:FindFirstChildOfClass("Tool")
-                if Hub.Settings.ESPWeapon and tool and dist <= 250 then
-                    local rawWeaponName = GetFormattedWeaponName(tool.Name)
-                    obj.Weapon.Visible = true
-                    obj.Weapon.Font = fontId
-                    obj.Weapon.Size = subSize
-                    local weaponY = (not Hub.Settings.ESPHealthBar and Hub.Settings.ESPHealth) and (boxY + boxH + subSize + 4) or (boxY + boxH + 3)
-                    obj.Weapon.Position = Vector2.new(centerX, weaponY)
-                    obj.Weapon.Text = rawWeaponName
-                    obj.Weapon.Color = Color3.fromRGB(255, 215, 80)
-                else
-                    obj.Weapon.Visible = false
-                end
-
-                -- 5. Tracer
-                if Hub.Settings.ESPTracers and isFront then
-                    obj.Tracer.Visible = true
-                    obj.Tracer.From = tracerOrigin
-                    obj.Tracer.To = bottomScreen
-                    obj.Tracer.Color = isImmune and safeColor or (Hub.Settings.TracerColor or Color3.fromRGB(0, 200, 255))
-                else
-                    obj.Tracer.Visible = false
-                end
-            else
-                -- Off-screen: Hide all 2D Drawing elements completely
-                if obj.BoxOutline then obj.BoxOutline.Visible = false end
-                if obj.Box then obj.Box.Visible = false end
-                if obj.Name then obj.Name.Visible = false end
-                if obj.HealthBarOutline then obj.HealthBarOutline.Visible = false end
-                if obj.HealthBar then obj.HealthBar.Visible = false end
-                if obj.Health then obj.Health.Visible = false end
-                if obj.Dist then obj.Dist.Visible = false end
-                if obj.Weapon then obj.Weapon.Visible = false end
-                if obj.Tracer then obj.Tracer.Visible = false end
-            end
+    if isMobileDevice then
+        local now = os.clock()
+        if (now - lastMobileEspTick) < 0.022 then
+            return
+        end
+        lastMobileEspTick = now
     end
-    end)
+
+    pcall(RenderESPFrame)
 end)
 
 -- ================================================
@@ -2612,19 +2032,15 @@ end
 
 
 -- ==============================================================
--- 🔫 12.1 HOOD NPC AUTO FARM, AUTO LOOT [E] & HITBOX ENGINE
+-- 👁️ 12.1 HOOD NPC REAL-TIME VISUAL ESP (READ-ONLY)
 -- ==============================================================
 local HoodESPStorage = {}
 local ZombieESPStorage = HoodESPStorage
-local vim = game:GetService("VirtualInputManager")
 
 task.spawn(function()
-    local lastHeadEnforce = 0
-    while Hub.Running and genv._UrbanReloadScriptId == SCRIPT_ID do
-        -- If both Hood NPC features are disabled, idle sleep to save 100% CPU
+    while Hub.Running and genv[_gk.sk] == SCRIPT_ID do
         local espActive = (Hub.Settings.HoodESP or Hub.Settings.ZombieESP) and not Hub._CasesOpen
-        local auraActive = Hub.Settings.HoodKillAura or Hub.Settings.ZombieKillAura
-        if not espActive and not auraActive then
+        if not espActive then
             for _, bb in pairs(HoodESPStorage) do
                 if bb and bb.Enabled then bb.Enabled = false end
             end
@@ -2634,28 +2050,7 @@ task.spawn(function()
 
         task.wait(0.1) -- 10 Hz smooth billboard update
 
-        local now = os.clock()
-        -- 1. Hood NPC Natural Head Size Enforcer (Run every 2s)
-        if now - lastHeadEnforce >= 2.0 then
-            lastHeadEnforce = now
-            pcall(function()
-                local hl = Workspace:FindFirstChild("HoodLocal")
-                if hl then
-                    local naturalSize = Vector3.new(0.792705, 1.214349, 0.902806)
-                    for _, z in ipairs(hl:GetChildren()) do
-                        if IsEnemyNPC(z) then
-                            local head = z:FindFirstChild("Head")
-                            if head and head:IsA("BasePart") and head.Size.X > 1.8 then
-                                head.Size = naturalSize
-                                head.CanCollide = false
-                            end
-                        end
-                    end
-                end
-            end)
-        end
-
-        -- 2. Hood NPC Real-Time Visual ESP (POOLED - Zero Allocation, Zero Flicker)
+        -- Hood NPC Real-Time Visual ESP (POOLED - Zero Allocation, Read-Only)
         pcall(function()
             local hoodLocal = Workspace:FindFirstChild("HoodLocal")
             if not hoodLocal then return end
@@ -2664,7 +2059,6 @@ task.spawn(function()
             local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
             local myPos = (myHRP and myHRP.Position) or Camera.CFrame.Position
 
-            -- Cleanup destroyed NPCs from storage
             for model, bb in pairs(HoodESPStorage) do
                 if not model or not model.Parent then
                     pcall(function() bb:Destroy() end)
@@ -2672,18 +2066,28 @@ task.spawn(function()
                 end
             end
 
-            if not espActive then
-                for _, bb in pairs(HoodESPStorage) do
-                    if bb and bb.Enabled then bb.Enabled = false end
+            local auraDist = 300
+            local npcLookup = {}
+            local liveTbl = GetLiveNpcTable()
+            if liveTbl then
+                for id, entry in pairs(liveTbl) do
+                    local m = (entry.e and entry.e.model) or entry.model
+                    if m then npcLookup[m] = entry end
                 end
-                return
             end
 
-            local auraDist = Hub.Settings.HoodKillAuraRange or Hub.Settings.ZombieKillAuraRange or 250
             for _, z in ipairs(hoodLocal:GetChildren()) do
                 if IsEnemyNPC(z) then
                     local head = z:FindFirstChild("Head") or z:FindFirstChild("HumanoidRootPart")
-                    local hp, maxHp, isDead = GetHoodRealtimeData(z)
+                    local e = npcLookup[z]
+                    local hp, maxHp, isDead
+                    if e then
+                        hp = tonumber(e.hp) or 0
+                        maxHp = tonumber(e.maxHp) or 100
+                        isDead = (e.state == "dead") or (hp <= 0)
+                    else
+                        hp, maxHp, isDead = GetHoodRealtimeData(z)
+                    end
                     local bb = HoodESPStorage[z]
 
                     if not isDead and hp > 0 and head and head.Position.Y > -100 then
@@ -2764,13 +2168,11 @@ task.spawn(function()
                                 barFill.BackgroundColor3 = (pct > 0.5 and Color3.fromRGB(0, 255, 120)) or (pct > 0.25 and Color3.fromRGB(255, 200, 40)) or Color3.fromRGB(255, 45, 45)
                             end
                         else
-                            -- Out of range: just disable, NEVER DESTROY!
                             if bb and bb.Enabled then
                                 bb.Enabled = false
                             end
                         end
                     else
-                        -- Dead or despawned: disable
                         if bb and bb.Enabled then
                             bb.Enabled = false
                         end
@@ -2782,129 +2184,296 @@ task.spawn(function()
 end)
 
 -- ==============================================================
--- ⚔️ 12.2 HOOD NPC KILL AURA & AUTOMATIC MONEY LOOT ENGINE
--- Overhauled: Anti-Stall, Smart Reload Guard, Zero Interruption
+-- 🌾 12.2 STEALTH HOOD NPC FARM & SAFE AUTO LOOT
+-- Legit camera turn via GTACamera upvalues / slerp + native Controls.Press + HoodLootNear guard
 -- ==============================================================
-local HoodTargetBlacklist = {}
-local HoodTargetFails = {}
+do
+    local WeaponDataTable = nil
+    pcall(function()
+        local wFolder = ReplicatedStorage:FindFirstChild("Weapons")
+        local wdMod = wFolder and wFolder:FindFirstChild("WeaponData")
+        if wdMod then
+            WeaponDataTable = require(wdMod)
+        end
+    end)
 
-task.spawn(function()
-    while Hub.Running and genv._UrbanReloadScriptId == SCRIPT_ID do
-        local auraActive = Hub.Settings.HoodKillAura or Hub.Settings.ZombieKillAura
-        if not auraActive then
-            if Controls and Controls.IsDown and Controls.IsDown("Aim") then
-                pcall(function() Controls.Press("Aim", false) end)
-            end
-            task.wait(0.3)
-            continue
+    local FarmNavModule = nil
+    pcall(function()
+        local hFolder = ReplicatedStorage:FindFirstChild("HoodNPC")
+        local fnMod = hFolder and hFolder:FindFirstChild("FarmNav")
+        if fnMod then
+            FarmNavModule = require(fnMod)
+        end
+    end)
+
+    local GuiService = game:GetService("GuiService")
+    local _farmTarget = nil
+    local _farmTargetPart = nil
+    local _farmAimPos = nil
+    local _farmAngErrDeg = 180
+    local _farmLockedBone = "UpperTorso"
+    local _farmNextBoneRoll = 0
+    local _farmHoldingFire = false
+    local _farmHoldingAim = false
+    local _farmAimReadyAt = 0
+    local _npcTrack = setmetatable({}, { __mode = "k" })
+
+    local FarmRayParams = RaycastParams.new()
+    FarmRayParams.FilterType = Enum.RaycastFilterType.Exclude
+    FarmRayParams.IgnoreWater = true
+
+    local _farmIgnoreScratch = {}
+    local _farmCandidates = {}
+    local _farmEntryLookup = {}
+
+    local function BuildBaseFarmIgnore(cam, hoodFolder)
+        table.clear(_farmIgnoreScratch)
+        if cam then table.insert(_farmIgnoreScratch, cam) end
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p.Character then table.insert(_farmIgnoreScratch, p.Character) end
+        end
+        local ch = Workspace:FindFirstChild("ClientHitboxes")
+        if ch then table.insert(_farmIgnoreScratch, ch) end
+        local gl = Workspace:FindFirstChild("GroundLoot")
+        if gl then table.insert(_farmIgnoreScratch, gl) end
+        local fx = Workspace:FindFirstChild("FX")
+        if fx then table.insert(_farmIgnoreScratch, fx) end
+        if hoodFolder then
+            table.insert(_farmIgnoreScratch, hoodFolder)
+        end
+    end
+
+    local function IsHoodPartStrictlyVisible(targetPart, targetNpc, useCachedIgnore)
+        if not (targetPart and targetNpc) then return false end
+        local cam = GetCamera()
+        local origin = (cam and cam.CFrame.Position)
+        if not origin then
+            local myChar = LocalPlayer.Character
+            local myHead = myChar and myChar:FindFirstChild("Head")
+            origin = myHead and myHead.Position
+        end
+        if not origin then return false end
+
+        local dir = targetPart.Position - origin
+        if dir.Magnitude < 0.2 then return true end
+
+        if not useCachedIgnore then
+            BuildBaseFarmIgnore(cam, Workspace:FindFirstChild("HoodLocal"))
         end
 
-        task.wait(0.02)
-
-        -- 1. Ensure firearm is equipped in hand
-        local equippedTool = EnsureWeaponEquipped()
-
-        -- 2. RELOAD & AMMO GUARD (Fixes Infinite Reload Interruption / Freezing!)
-        local isReloading = (ClientState and ClientState.Reloading == true)
-        local currentAmmo = 30
-        if equippedTool then
-            local attrAmmo = equippedTool:GetAttribute("Ammo")
-            if typeof(attrAmmo) == "number" then
-                currentAmmo = attrAmmo
-            end
-        end
-
-        -- If currently in the middle of reloading: RELEASE ALL CONTROLS and let it finish!
-        if isReloading then
-            if Controls then
-                Controls.Press("Aim", false)
-                Controls.Press("Fire", false)
-            end
-            -- Sweep loot while waiting for reload
-            pcall(function()
-                if ClientState and type(ClientState.HoodLootNow) == "function" then
-                    ClientState.HoodLootNow()
+        local baseCount = #_farmIgnoreScratch
+        FarmRayParams.FilterDescendantsInstances = _farmIgnoreScratch
+        for _ = 1, 3 do
+            local result = Workspace:Raycast(origin, dir, FarmRayParams)
+            if not result then
+                -- Trim temporary trigger ignores added in loop
+                for i = #_farmIgnoreScratch, baseCount + 1, -1 do
+                    _farmIgnoreScratch[i] = nil
                 end
-                vim:SendKeyEvent(true, Enum.KeyCode.E, false, game)
-                task.wait(0.02)
-                vim:SendKeyEvent(false, Enum.KeyCode.E, false, game)
-            end)
-            task.wait(0.1)
-            continue
-        end
-
-        -- If out of ammo, trigger reload ONCE and let it reload without firing
-        if currentAmmo <= 0 then
-            if Controls then
-                Controls.Press("Aim", false)
-                Controls.Press("Fire", false)
-                Controls.Press("Reload", true)
-                task.wait(0.04)
-                Controls.Press("Reload", false)
+                return true
             end
-            task.wait(0.15)
-            continue
+            local inst = result.Instance
+            if inst:IsDescendantOf(targetNpc) then
+                for i = #_farmIgnoreScratch, baseCount + 1, -1 do
+                    _farmIgnoreScratch[i] = nil
+                end
+                return true
+            end
+            -- Only ignore purely invisible non-collide trigger boxes; real walls/doors/meshes must block
+            if (not inst.CanCollide) and inst.Transparency >= 0.95 then
+                table.insert(_farmIgnoreScratch, inst)
+                FarmRayParams.FilterDescendantsInstances = _farmIgnoreScratch
+            else
+                for i = #_farmIgnoreScratch, baseCount + 1, -1 do
+                    _farmIgnoreScratch[i] = nil
+                end
+                return false
+            end
         end
+        for i = #_farmIgnoreScratch, baseCount + 1, -1 do
+            _farmIgnoreScratch[i] = nil
+        end
+        return false
+    end
+
+    local function CheckStrictHoodLOS(npc, useCachedIgnore)
+        if not npc then return false, nil end
+        local torso = npc:FindFirstChild("UpperTorso") or npc:FindFirstChild("Torso") or npc:FindFirstChild("HumanoidRootPart")
+        if torso and IsHoodPartStrictlyVisible(torso, npc, useCachedIgnore) then
+            return true, torso
+        end
+        local head = npc:FindFirstChild("Head")
+        if head and IsHoodPartStrictlyVisible(head, npc, useCachedIgnore) then
+            return true, head
+        end
+        return false, nil
+    end
+
+    local function ReleaseFarmInputs()
+        if Controls and type(Controls.Press) == "function" then
+            if _farmHoldingFire then
+                _farmHoldingFire = false
+                pcall(Controls.Press, "Fire", false)
+            end
+            if _farmHoldingAim then
+                _farmHoldingAim = false
+                pcall(Controls.Press, "Aim", false)
+            end
+        else
+            _farmHoldingFire = false
+            _farmHoldingAim = false
+        end
+    end
+    Hub._ReleaseFarmInputs = ReleaseFarmInputs
+
+    local function CanRunHoodFarm()
+        local cfg = Hub.Settings
+        if not (Hub and Hub.Running and cfg and cfg.HoodFarm) then return false end
+        if LockedTarget ~= nil then return false end
+        if Hub._CasesOpen then return false end
+        if GuiService and GuiService.MenuIsOpen then return false end
+        if UserInputService:GetFocusedTextBox() then return false end
 
         local char = LocalPlayer.Character
-        local myHRP = char and char:FindFirstChild("HumanoidRootPart")
-        local myHead = char and char:FindFirstChild("Head")
-        local myPos = (myHead and myHead.Position) or (myHRP and myHRP.Position) or Camera.CFrame.Position
-        local now = os.clock()
+        if not char then return false end
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if not hum or hum.Health <= 0 or not hrp then return false end
 
-        -- 3. Clean up expired blacklists
-        for npc, expire in pairs(HoodTargetBlacklist) do
-            if now >= expire then
-                HoodTargetBlacklist[npc] = nil
-                HoodTargetFails[npc] = nil
+        if char:GetAttribute("Downed") == true
+            or char:GetAttribute("InSafeZone") == true
+            or char:GetAttribute("SpawnShield") == true
+            or LocalPlayer:GetAttribute("InCarGarage") == true then
+            return false
+        end
+
+        if ClientState then
+            -- Self-heal stuck Alt+Tab CursorFree lock when neither Alt key is physically held
+            if ClientState.CursorFree == "alt"
+                and not UserInputService:IsKeyDown(Enum.KeyCode.LeftAlt)
+                and not UserInputService:IsKeyDown(Enum.KeyCode.RightAlt) then
+                ClientState.CursorFree = false
+            end
+            if ClientState.CursorFree or ClientState.CaseRolling or ClientState.Rolling or ClientState.Spectating then
+                return false
             end
         end
 
-        -- 4. Target Acquisition
-        local enemyFolders = {}
-        local hl = Workspace:FindFirstChild("HoodLocal")
-        if hl then table.insert(enemyFolders, hl) end
-        local zf = Workspace:FindFirstChild("Zombies")
-        if zf then table.insert(enemyFolders, zf) end
+        return true
+    end
 
-        local wallCheck = (Hub.Settings.HoodWallCheck ~= false) and (Hub.Settings.ZombieWallCheck ~= false)
-        local auraRange = Hub.Settings.HoodKillAuraRange or Hub.Settings.ZombieKillAuraRange or 250
+    local function PickHoodTargetPart(npc, losFallback)
+        local now = os.clock()
+        if npc ~= _farmTarget or now >= _farmNextBoneRoll then
+            local headChance = math.clamp(tonumber(Hub.Settings.HeadshotChance) or 30, 10, 30)
+            _farmLockedBone = (math.random(1, 100) <= headChance) and "Head" or "UpperTorso"
+            _farmNextBoneRoll = now + 0.35 + math.random() * 0.25
+        end
 
-        local bestVisibleNpc = nil
-        local bestVisibleHead = nil
-        local bestVisibleId = nil
-        local minVisDist = math.huge
+        if _farmLockedBone == "Head" then
+            local head = npc:FindFirstChild("Head")
+            if head and IsHoodPartStrictlyVisible(head, npc, true) then
+                return head
+            end
+        end
 
-        local bestFallbackNpc = nil
-        local bestFallbackHead = nil
-        local bestFallbackId = nil
-        local minFallbackDist = math.huge
+        local torso = npc:FindFirstChild("UpperTorso") or npc:FindFirstChild("Torso") or npc:FindFirstChild("HumanoidRootPart")
+        if torso and IsHoodPartStrictlyVisible(torso, npc, true) then
+            return torso
+        end
 
-        for _, folder in ipairs(enemyFolders) do
-            for _, z in ipairs(folder:GetChildren()) do
-                -- Exclude dead, downed, lootable bodies and blacklisted targets
-                if IsEnemyNPC(z) and not HoodTargetBlacklist[z] then
-                    local hp, maxHp, isDead, id = GetHoodRealtimeData(z)
-                    local head = z:FindFirstChild("Head")
-                    local zHrp = z:FindFirstChild("HumanoidRootPart")
-                    if not isDead and hp > 0 and head and zHrp and zHrp.Position.Y > -100 then
-                        local dist = (myPos - head.Position).Magnitude
-                        if dist <= auraRange then
-                            if dist < minFallbackDist then
-                                minFallbackDist = dist
-                                bestFallbackNpc = z
-                                bestFallbackHead = head
-                                bestFallbackId = id
-                            end
+        return losFallback
+    end
 
-                            if wallCheck then
-                                local hasLOS, hitPart = CheckHoodTargetLOS(z)
-                                if hasLOS and dist < minVisDist then
-                                    minVisDist = dist
-                                    bestVisibleNpc = z
-                                    bestVisibleHead = hitPart or head
-                                    bestVisibleId = id
+    local function SortCandScore(a, b)
+        return a.score < b.score
+    end
+
+    local function FindBestHoodFarmTarget()
+        local hoodFolder = Workspace:FindFirstChild("HoodLocal")
+        if not hoodFolder then return nil, nil end
+
+        local myChar = LocalPlayer.Character
+        local myHrp = myChar and myChar:FindFirstChild("HumanoidRootPart")
+        if not myHrp then return nil, nil end
+
+        local cam = GetCamera()
+        local camLook = cam and cam.CFrame.LookVector or Vector3.new(0, 0, -1)
+        local camPos = cam and cam.CFrame.Position or myHrp.Position
+        local cfg = Hub.Settings
+        local maxRange = math.clamp(tonumber(cfg.HoodFarmRange) or 120, 30, 175)
+        local waitOutside = (cfg.HoodFarmWaitOutside ~= false)
+        local waitStill = (cfg.HoodFarmWaitStill ~= false)
+        local now = os.clock()
+
+        table.clear(_farmEntryLookup)
+        local tbl = GetLiveNpcTable()
+        if tbl then
+            for id, entry in pairs(tbl) do
+                local m = (entry.e and entry.e.model) or entry.model
+                if m then
+                    _farmEntryLookup[m] = { entry = entry, id = id }
+                end
+            end
+        end
+
+        table.clear(_farmCandidates)
+
+        for _, npc in ipairs(hoodFolder:GetChildren()) do
+            if npc:IsA("Model") then
+                local info = _farmEntryLookup[npc]
+                local entry = info and info.entry or nil
+                local rtId = info and info.id or nil
+                local rtHp, rtDead
+                if entry then
+                    rtHp = tonumber(entry.hp) or 0
+                    rtDead = (entry.state == "dead") or (rtHp <= 0)
+                else
+                    local h, _, d, id2 = GetHoodRealtimeData(npc)
+                    rtHp, rtDead, rtId = h, d, id2
+                end
+
+                local dead = rtDead or (rtHp ~= nil and rtHp <= 0) or (npc:GetAttribute("Dead") == true)
+                local root = (not dead) and (npc:FindFirstChild("UpperTorso") or npc:FindFirstChild("HumanoidRootPart") or npc:FindFirstChild("Head"))
+                if root and root:IsA("BasePart") and root.Position.Y > -500 then
+                    local hum = npc:FindFirstChildOfClass("Humanoid")
+                    if not hum or hum.Health > 0 then
+                        local pos = root.Position
+                        local rec = _npcTrack[npc]
+                        if (not rec) or (rec.id ~= rtId) or ((pos - rec.lastPos).Magnitude > 6) then
+                            rec = { id = rtId, lastPos = pos, anchorPos = pos, stillSince = now }
+                            _npcTrack[npc] = rec
+                        end
+
+                        local velSpd = root.AssemblyLinearVelocity.Magnitude
+                        local anchorDelta = (pos - rec.anchorPos).Magnitude
+                        rec.lastPos = pos
+
+                        local inBuilding = (FarmNavModule and type(FarmNavModule.InBuilding) == "function")
+                            and (FarmNavModule.InBuilding(pos) == true) or false
+
+                        if (waitOutside and inBuilding) or (velSpd > 1.2) or (anchorDelta > 0.65) then
+                            rec.anchorPos = pos
+                            rec.stillSince = now
+                        end
+
+                        local outsideOK = (not waitOutside) or (not inBuilding)
+                        local stillOK = (not waitStill) or ((velSpd <= 1.2) and ((now - rec.stillSince) >= 0.4))
+
+                        if outsideOK and stillOK then
+                            local dist = (pos - myHrp.Position).Magnitude
+                            if dist <= maxRange then
+                                local dir = (pos - camPos)
+                                local angPenalty = 0
+                                if dir.Magnitude > 0.01 then
+                                    local dot = math.clamp(camLook:Dot(dir.Unit), -1, 1)
+                                    angPenalty = math.deg(math.acos(dot)) * 0.35
                                 end
+                                local stickyBonus = (npc == _farmTarget) and -14 or 0
+                                table.insert(_farmCandidates, {
+                                    npc = npc,
+                                    score = dist + angPenalty + stickyBonus
+                                })
                             end
                         end
                     end
@@ -2912,109 +2481,287 @@ task.spawn(function()
             end
         end
 
-        -- Target Selection:
-        -- 1. Prioritize visible targets
-        -- 2. If no visible target, but a target is close (< 45 studs), fall back to it (bullets penetrate thin props)
-        local targetNpc = nil
-        local targetHead = nil
-        local targetNpcId = nil
-
-        if bestVisibleNpc then
-            targetNpc = bestVisibleNpc
-            targetHead = bestVisibleHead
-            targetNpcId = bestVisibleId
-        elseif not wallCheck then
-            targetNpc = bestFallbackNpc
-            targetHead = bestFallbackHead
-            targetNpcId = bestFallbackId
-        elseif bestFallbackNpc and minFallbackDist <= 45 then
-            -- Close proximity fallback: shoot through fence/railing
-            targetNpc = bestFallbackNpc
-            targetHead = bestFallbackHead
-            targetNpcId = bestFallbackId
+        if #_farmCandidates == 0 then
+            return nil, nil
         end
 
-        if targetNpc and targetHead and targetHead.Position.Y > -100 then
-            Hub.CurrentTarget = targetNpc
-            Camera.CFrame = CFrame.new(Camera.CFrame.Position, targetHead.Position)
+        if #_farmCandidates > 1 then
+            table.sort(_farmCandidates, SortCandScore)
+        end
 
-            if equippedTool then
-                if Controls then
-                    Controls.Press("Aim", true)
-                end
-                if ClientState then
-                    ClientState.Aiming = true
+        -- Build ignore list once and break immediately on best clear candidate (1 raycast instead of 15x)
+        BuildBaseFarmIgnore(cam, hoodFolder)
+        for _, cand in ipairs(_farmCandidates) do
+            local hasLOS, losPart = CheckStrictHoodLOS(cand.npc, true)
+            if hasLOS and losPart then
+                return cand.npc, PickHoodTargetPart(cand.npc, losPart)
+            end
+        end
+
+        return nil, nil
+    end
+
+    local function IsGTACameraUpvaluesValid()
+        if not (ClientState and type(ClientState.FaceCamera) == "function") then return false end
+        if typeof(getupvalues) ~= "function" or typeof(setupvalue) ~= "function" then return false end
+        local uvs = getupvalues(ClientState.FaceCamera)
+        return uvs and uvs[1] == LocalPlayer and type(uvs[2]) == "number" and type(uvs[3]) == "number"
+    end
+
+    local _useCamUpvalues = IsGTACameraUpvaluesValid()
+    local _aimPriority = _useCamUpvalues and (Enum.RenderPriority.Camera.Value - 1) or (Enum.RenderPriority.Camera.Value + 1)
+    local _lastAimStep = 0
+    local _focusLostAt = 0
+
+    local function StepHoodAim(dt)
+        if not CanRunHoodFarm() or not Hub.Settings.HoodFarmAutoAim then
+            _farmAngErrDeg = 180
+            return
+        end
+        if not (_farmTarget and _farmTarget.Parent and _farmTargetPart and _farmTargetPart.Parent) then
+            _farmAngErrDeg = 180
+            return
+        end
+
+        local cam = GetCamera()
+        if not cam then
+            _farmAngErrDeg = 180
+            return
+        end
+
+        dt = math.clamp(dt or 0.016, 0.001, 0.25)
+        local t = os.clock()
+        local sz = _farmTargetPart.Size
+        local sway = Vector3.new(
+            math.sin(t * 2.4) * sz.X * 0.14,
+            math.cos(t * 1.9) * sz.Y * 0.10,
+            math.sin(t * 2.1 + 1.0) * sz.Z * 0.14
+        )
+        local vel = _farmTargetPart.AssemblyLinearVelocity
+        local targetPos = _farmTargetPart.Position + sway + (vel * 0.035)
+        _farmAimPos = targetPos
+
+        local camPos = cam.CFrame.Position
+        local deltaVec = targetPos - camPos
+        if deltaVec.Magnitude < 0.05 then
+            _farmAngErrDeg = 0
+            return
+        end
+        local desiredDir = deltaVec.Unit
+
+        local smoothVal = math.clamp(tonumber(Hub.Settings.HoodFarmSmooth) or 14, 4, 30)
+        local alpha = 1 - math.exp(-smoothVal * dt)
+        local maxAngStep = math.rad(180 + smoothVal * 28) * dt
+
+        if _useCamUpvalues then
+            local uvs = getupvalues(ClientState.FaceCamera)
+            local curYaw = uvs[2]
+            local curPitch = uvs[3]
+            if type(curYaw) == "number" and type(curPitch) == "number" then
+                local targetYaw = math.atan2(-desiredDir.X, -desiredDir.Z)
+                local targetPitch = math.clamp(math.asin(math.clamp(desiredDir.Y, -1, 1)), math.rad(-75), math.rad(75))
+
+                local dYaw = math.atan2(math.sin(targetYaw - curYaw), math.cos(targetYaw - curYaw)) * alpha
+                local dPitch = (targetPitch - curPitch) * alpha
+                local mag = math.sqrt(dYaw * dYaw + dPitch * dPitch)
+                if mag > maxAngStep and mag > 1e-5 then
+                    local scale = maxAngStep / mag
+                    dYaw = dYaw * scale
+                    dPitch = dPitch * scale
                 end
 
-                local startHp = GetHoodRealtimeData(targetNpc)
-                local shots = 0
-                while Hub.Running and (Hub.Settings.HoodKillAura or Hub.Settings.ZombieKillAura) and targetHead and targetHead.Position.Y > -100 and shots < 5 do
-                    -- Check if reload started or ammo empty
-                    if (ClientState and ClientState.Reloading == true) or (equippedTool:GetAttribute("Ammo") or 30) <= 0 then
-                        break
-                    end
-                    local curHp, _, isDeadNow = GetHoodRealtimeData(targetNpc)
-                    if isDeadNow or curHp <= 0 or targetNpc:GetAttribute("Lootable") == true then
-                        break
-                    end
-                    shots = shots + 1
-                    Camera.CFrame = CFrame.new(Camera.CFrame.Position, targetHead.Position)
-                    UniversalFireShot(targetHead.Position, targetNpc, targetHead)
-                    task.wait(0.09)
-                end
-
-                -- Anti-Stall Health Check: If target took multiple bursts without losing HP, blacklist it for 3s
-                local endHp, _, endDead = GetHoodRealtimeData(targetNpc)
-                if not endDead and endHp >= startHp and shots >= 4 then
-                    HoodTargetFails[targetNpc] = (HoodTargetFails[targetNpc] or 0) + 1
-                    if HoodTargetFails[targetNpc] >= 2 then
-                        HoodTargetBlacklist[targetNpc] = os.clock() + 3.0
-                    end
-                else
-                    HoodTargetFails[targetNpc] = nil
-                end
-
-                -- Instant loot sequence upon death using direct NPC ID (Cross-Platform PC & Mobile)
-                pcall(function()
-                    if ClientState and type(ClientState.HoodLootNow) == "function" then
-                        ClientState.HoodLootNow()
-                    end
-                    local hoodRemote = HoodRemote or (ReplicatedStorage:FindFirstChild("HoodNPC") and ReplicatedStorage.HoodNPC:FindFirstChild("Remote"))
-                    if hoodRemote and targetNpcId then
-                        hoodRemote:FireServer("loot", targetNpcId, targetHead.Position)
-                    end
-                    if typeof(fireproximityprompt) == "function" then
-                        local pp = targetNpc:FindFirstChildWhichIsA("ProximityPrompt", true)
-                        if pp then fireproximityprompt(pp) end
-                    end
-                    if vim and vim.SendKeyEvent then
-                        vim:SendKeyEvent(true, Enum.KeyCode.E, false, game)
-                        task.wait(0.02)
-                        vim:SendKeyEvent(false, Enum.KeyCode.E, false, game)
-                    end
-                end)
+                setupvalue(ClientState.FaceCamera, 2, curYaw + dYaw)
+                setupvalue(ClientState.FaceCamera, 3, math.clamp(curPitch + dPitch, math.rad(-75), math.rad(75)))
             end
         else
-            Hub.CurrentTarget = nil
-            if Controls and Controls.IsDown and Controls.IsDown("Aim") then
-                pcall(function() Controls.Press("Aim", false) end)
+            local targetCF = CFrame.lookAt(camPos, targetPos)
+            cam.CFrame = cam.CFrame:Lerp(targetCF, alpha)
+        end
+
+        local curLook = cam.CFrame.LookVector
+        local dot = math.clamp(curLook:Dot(desiredDir), -1, 1)
+        _farmAngErrDeg = math.deg(math.acos(dot))
+    end
+
+    pcall(function() RunService:UnbindFromRenderStep("KrakenHoodAim") end)
+    RunService:BindToRenderStep("KrakenHoodAim", _aimPriority, function(dt)
+        _lastAimStep = os.clock()
+        StepHoodAim(dt)
+    end)
+
+    -- Heartbeat fallback when minimized / RenderStepped throttles
+    Hub.Connections.HoodFarmHeartbeat = RunService.Heartbeat:Connect(function(dt)
+        if not (Hub and Hub.Running and Hub.Settings and Hub.Settings.HoodFarm) then return end
+        local now = os.clock()
+        if (now - _lastAimStep) >= 0.05 then
+            _lastAimStep = now
+            StepHoodAim(dt)
+        end
+    end)
+
+    -- Sync Controls & Alt-Tab CursorFree immediately when window loses focus
+    Hub.Connections.HoodFarmFocusLost = UserInputService.WindowFocusReleased:Connect(function()
+        if not (Hub and Hub.Running and Hub.Settings and Hub.Settings.HoodFarm) then return end
+        _focusLostAt = os.clock()
+        if ClientState and ClientState.CursorFree == "alt" then
+            ClientState.CursorFree = false
+        end
+        -- Wait one tiny beat for WeaponClient.dropTrigger(), then clear virtual hold flags so next tick re-engages
+        task.defer(ReleaseFarmInputs)
+    end)
+
+    -- Async Farm Controller: Target acquisition, legit trigger pulses & native HoodLootNow
+    task.spawn(function()
+        local lastLootTick = 0
+        local nextLootDelay = 0.4
+        local nextSemiShotTick = 0
+        local lastReloadTick = 0
+        local lastAutoResync = 0
+        local lastNoTargetTick = os.clock()
+
+        while Hub.Running and genv[_gk.sk] == SCRIPT_ID do
+            if CanRunHoodFarm() then
+                local cfg = Hub.Settings
+
+                -- 1. Safe Auto Loot (only triggers when native HoodLootNear says corpse is in valid pickup range)
+                if cfg.HoodFarmAutoLoot and ClientState and type(ClientState.HoodLootNear) == "function" and type(ClientState.HoodLootNow) == "function" then
+                    local okNear, nearDist = pcall(ClientState.HoodLootNear)
+                    if okNear and nearDist ~= nil then
+                        local now = os.clock()
+                        if now - lastLootTick >= nextLootDelay then
+                            lastLootTick = now
+                            nextLootDelay = 0.35 + math.random() * 0.25
+                            pcall(ClientState.HoodLootNow)
+                        end
+                    end
+                end
+
+                -- 2. Scan visible Hood NPC target
+                local npc, part = FindBestHoodFarmTarget()
+                _farmTarget = npc
+                _farmTargetPart = part
+
+                if npc and part then
+                    lastNoTargetTick = os.clock()
+
+                    -- Ensure a firearm is held
+                    local char = LocalPlayer.Character
+                    local tool = char and char:FindFirstChildOfClass("Tool")
+                    local isGun = tool and (tool:GetAttribute("Ammo") ~= nil or tool:GetAttribute("Weapon") ~= nil)
+                    if (not isGun) and cfg.HoodFarmAutoEquip then
+                        tool = EnsureWeaponEquipped()
+                        if not tool then
+                            local hum = char and char:FindFirstChildOfClass("Humanoid")
+                            local bp = LocalPlayer:FindFirstChild("Backpack")
+                            if hum and bp then
+                                for _, item in ipairs(bp:GetChildren()) do
+                                    if item:IsA("Tool") and item:GetAttribute("Weapon") ~= nil and item:GetAttribute("Weapon") ~= "Fists" then
+                                        hum:EquipTool(item)
+                                        task.wait(0.2)
+                                        tool = char:FindFirstChildOfClass("Tool")
+                                        break
+                                    end
+                                end
+                            end
+                        end
+                    end
+
+                    -- 3. Legit Native Trigger via Controls.Press
+                    if cfg.HoodFarmAutoShoot and tool and Controls and type(Controls.Press) == "function" then
+                        -- Recover immediately if game dropped ClientState.Aiming (e.g. on Alt-Tab / MenuOpened)
+                        if _farmHoldingAim and ClientState and ClientState.Aiming ~= true then
+                            ReleaseFarmInputs()
+                        end
+
+                        local ammo = tonumber(tool:GetAttribute("Ammo")) or 0
+                        local reloading = ClientState and ClientState.Reloading == true
+
+                        if ammo <= 0 then
+                            if _farmHoldingFire then
+                                _farmHoldingFire = false
+                                pcall(Controls.Press, "Fire", false)
+                            end
+                            local now = os.clock()
+                            if (not reloading) and (now - lastReloadTick >= 0.45) then
+                                lastReloadTick = now
+                                pcall(Controls.Press, "Reload", true)
+                                task.delay(0.05, function()
+                                    pcall(Controls.Press, "Reload", false)
+                                end)
+                            end
+                        elseif not reloading then
+                            if not _farmHoldingAim then
+                                _farmHoldingAim = true
+                                _farmAimReadyAt = os.clock() + 0.06
+                                pcall(Controls.Press, "Aim", true)
+                            end
+
+                            local aligned = (not cfg.HoodFarmAutoAim) or (_farmAngErrDeg <= 6.5)
+                            if aligned and os.clock() >= _farmAimReadyAt then
+                                local wName = tool:GetAttribute("Weapon") or tool.Name
+                                local wEntry = WeaponDataTable and WeaponDataTable[wName]
+                                local fireInfo = wEntry and wEntry.Fire
+                                local fireMode = fireInfo and fireInfo.Mode or "Auto"
+                                local rpm = (fireInfo and tonumber(fireInfo.RPM)) or 550
+                                local now = os.clock()
+
+                                if fireMode == "Auto" then
+                                    -- Periodic burst re-sync prevents WeaponClient.dropTrigger() from stalling trigger on focus loss
+                                    if _farmHoldingFire and ((now - lastAutoResync >= 0.55) or (now - _focusLostAt <= 0.15)) then
+                                        _farmHoldingFire = false
+                                        pcall(Controls.Press, "Fire", false)
+                                    end
+                                    if not _farmHoldingFire then
+                                        _farmHoldingFire = true
+                                        lastAutoResync = now
+                                        pcall(Controls.Press, "Fire", true)
+                                    end
+                                else
+                                    if now >= nextSemiShotTick then
+                                        local cadence = math.max(60 / math.max(rpm, 60), 0.14)
+                                        nextSemiShotTick = now + cadence + math.random() * 0.045
+                                        pcall(Controls.Press, "Fire", true)
+                                        task.delay(0.045, function()
+                                            pcall(Controls.Press, "Fire", false)
+                                        end)
+                                    end
+                                end
+                            else
+                                if _farmHoldingFire then
+                                    _farmHoldingFire = false
+                                    pcall(Controls.Press, "Fire", false)
+                                end
+                            end
+                        else
+                            if _farmHoldingFire then
+                                _farmHoldingFire = false
+                                pcall(Controls.Press, "Fire", false)
+                            end
+                        end
+                    end
+                else
+                    if _farmHoldingFire then
+                        _farmHoldingFire = false
+                        pcall(Controls.Press, "Fire", false)
+                    end
+                    if _farmHoldingAim and (os.clock() - lastNoTargetTick) >= 0.35 then
+                        _farmHoldingAim = false
+                        pcall(Controls.Press, "Aim", false)
+                    end
+                end
+            else
+                _farmTarget = nil
+                _farmTargetPart = nil
+                _farmAngErrDeg = 180
+                ReleaseFarmInputs()
             end
 
-            -- Sweep ground loot and dead corpses while waiting (Cross-Platform PC & Mobile)
-            pcall(function()
-                if ClientState and type(ClientState.HoodLootNow) == "function" then
-                    ClientState.HoodLootNow()
-                end
-                if vim and vim.SendKeyEvent then
-                    vim:SendKeyEvent(true, Enum.KeyCode.E, false, game)
-                    task.wait(0.02)
-                    vim:SendKeyEvent(false, Enum.KeyCode.E, false, game)
-                end
-            end)
-            task.wait(0.1)
+            task.wait(0.04)
         end
-    end
-end)
+
+        ReleaseFarmInputs()
+    end)
+end
 
 -- ==============================================================
 -- 🎨 13. MODERN MACLIB UI & FLOATING LOGO INTERFACE
@@ -4702,32 +4449,34 @@ local function InitUI()
     Hub.Fluent = Fluent
 
     -- ================================================
-    -- ⚔️ COMBAT TAB (หมวดต่อสู้)
+    -- ⚔️ COMBAT TAB (หมวดต่อสู้ - โหมดเนียน)
     -- ================================================
-    Tabs.Combat:AddSection("Silent Aim (ระบบล็อกเป้า)", "Left")
+    Tabs.Combat:AddSection("Silent Aim แบบเนียน (ตัว 70% / หัว 30%)", "Left")
 
     local SilentAimToggle = Tabs.Combat:AddToggle("SilentAimToggle", {
-        Title = "กระสุนดูด 100% (Silent Aim)",
-        Description = "ล็อกและดูดกระสุนเข้าเป้าหมายอัตโนมัติ 100% ผ่าน Packet Spoofing",
+        Title = "เปิด Silent Aim (70% Body / 30% Head)",
+        Description = "ล็อกเนียนในวง FOV สุ่มยิงตัว 70% หัว 30% พร้อมสุ่มจุดตกกระสุน",
         Default = Hub.Settings.SilentAim
     })
     SilentAimToggle:OnChanged(function(v)
         Hub.Settings.SilentAim = v
     end)
 
-    local SilentAimPartDrop = Tabs.Combat:AddDropdown("SilentAimPartDrop", {
-        Title = "ชิ้นส่วนเป้าหมาย (Target Bone)",
-        Description = "เลือกจุดที่ต้องการให้กระสุนดูดเข้าชน",
-        Values = {"Head", "UpperTorso"},
-        Default = Hub.Settings.SilentAimTargetPart or "Head"
+    local HeadshotChanceSlider = Tabs.Combat:AddSlider("HeadshotChanceSlider", {
+        Title = "โอกาสยิงหัว (Headshot %)",
+        Description = "ล็อคช่วงเนียน 10–30% (ค่าแนะนำ 30% = ตัว 70% / หัว 30%)",
+        Default = math.clamp(tonumber(Hub.Settings.HeadshotChance) or 30, 10, 30),
+        Min = 10,
+        Max = 30,
+        Rounding = 0
     })
-    SilentAimPartDrop:OnChanged(function(v)
-        Hub.Settings.SilentAimTargetPart = v
+    HeadshotChanceSlider:OnChanged(function(v)
+        Hub.Settings.HeadshotChance = math.clamp(tonumber(v) or 30, 10, 30)
     end)
 
     local VisibleCheckToggle = Tabs.Combat:AddToggle("VisibleCheckToggle", {
         Title = "ตรวจสอบกำแพง (Visible Check)",
-        Description = "เช็คระยะสายตาก่อนล็อกเป้า ป้องกันการล็อกเป้าหมายหลังกำแพง",
+        Description = "ไม่ล็อกและไม่ยิงทะลุกำแพงเพื่อความปลอดภัยสูงสุด",
         Default = Hub.Settings.VisibleCheck
     })
     VisibleCheckToggle:OnChanged(function(v)
@@ -4736,14 +4485,23 @@ local function InitUI()
 
     local TargetDownedToggle = Tabs.Combat:AddToggle("TargetDownedToggle", {
         Title = "ล็อกคนที่ล้มด้วย (Target Downed)",
-        Description = "ล็อกเป้าหมายต่อแม้ศัตรูจะล้มลงไปนอนกับพื้น",
+        Description = "ซ้ำเป้าหมายที่ล้มลงไปนอนกับพื้น",
         Default = Hub.Settings.TargetDowned
     })
     TargetDownedToggle:OnChanged(function(v)
         Hub.Settings.TargetDowned = v
     end)
 
-    Tabs.Combat:AddSection("FOV Circle (วงกลมหน้าจอ)", "Left")
+    local SilentTeamCheckToggle = Tabs.Combat:AddToggle("SilentTeamCheckToggle", {
+        Title = "ข้ามเพื่อนร่วมทีม (Team Check)",
+        Description = "ไม่ล็อกเป้าหมายที่อยู่ทีมเดียวกัน",
+        Default = Hub.Settings.SilentTeamCheck
+    })
+    SilentTeamCheckToggle:OnChanged(function(v)
+        Hub.Settings.SilentTeamCheck = v
+    end)
+
+    Tabs.Combat:AddSection("วงกลม FOV (Tight Legit Cone)", "Right")
 
     local ShowFOVToggle = Tabs.Combat:AddToggle("ShowFOVToggle", {
         Title = "แสดงวงกลม FOV",
@@ -4752,117 +4510,20 @@ local function InitUI()
     })
     ShowFOVToggle:OnChanged(function(v)
         Hub.Settings.ShowFOV = v
-        if Hub.SilentAimFOVCircle then Hub.SilentAimFOVCircle.Visible = v end
+        if Hub.SilentAimFOVCircle then Hub.SilentAimFOVCircle.Visible = (v and Hub.Settings.SilentAim) end
     end)
 
     local FOVRadiusSlider = Tabs.Combat:AddSlider("FOVRadiusSlider", {
         Title = "ขนาดรัศมี FOV (Radius)",
-        Description = "ปรับขนาดรัศมีวงกลม FOV บนหน้าจอ (Pixels)",
-        Default = Hub.Settings.FOVRadius or 180,
-        Min = 50,
-        Max = 500,
+        Description = "แนะนำ 60-90px เพื่อความเนียน (จำกัดสูงสุด 150px)",
+        Default = Hub.Settings.FOVRadius or 75,
+        Min = 30,
+        Max = 150,
         Rounding = 0
     })
     FOVRadiusSlider:OnChanged(function(v)
         Hub.Settings.FOVRadius = v
         if Hub.SilentAimFOVCircle then Hub.SilentAimFOVCircle.Radius = v end
-    end)
-
-    Tabs.Combat:AddSection("Auto Shoot (ยิงออโต้)", "Right")
-
-    local AutoShootToggle = Tabs.Combat:AddToggle("AutoShootToggle", {
-        Title = "เปิดใช้งาน Auto Shoot",
-        Description = "เมื่อมีเป้าหมายเข้ามาในระยะวง FOV ระบบจะลั่นไกยิงทันที",
-        Default = Hub.Settings.AutoShoot
-    })
-    AutoShootToggle:OnChanged(function(v)
-        Hub.Settings.AutoShoot = v
-    end)
-
-    local RPMSlider = Tabs.Combat:AddSlider("RPMSlider", {
-        Title = "ความเร็วรอบลั่นกระสุน (RPM)",
-        Description = "ปรับความเร็วรอบการยิงของปืน (600 ถึง 1800 RPM)",
-        Default = Hub.Settings.RPM or 900,
-        Min = 600,
-        Max = 1800,
-        Rounding = 0
-    })
-    RPMSlider:OnChanged(function(v)
-        Hub.Settings.RPM = v
-        pcall(ApplyWeaponMods)
-    end)
-
-    local AutoShootDelaySlider = Tabs.Combat:AddSlider("AutoShootDelaySlider", {
-        Title = "หน่วงเวลาเพิ่มเติม (Delay ms)",
-        Description = "หน่วงเวลาเพิ่มเติมก่อนลั่นไกนัดแรก (0 = ลั่นทันที)",
-        Default = Hub.Settings.AutoShootDelay or 0,
-        Min = 0,
-        Max = 100,
-        Rounding = 0
-    })
-    AutoShootDelaySlider:OnChanged(function(v)
-        Hub.Settings.AutoShootDelay = v
-    end)
-
-    Tabs.Combat:AddSection("ปรับแต่งปืนขั้นเทพ (Weapon Modifiers)", "Right")
-
-    local NoRecoilToggle = Tabs.Combat:AddToggle("NoRecoilToggle", {
-        Title = "ปิดแรงดีด 100% (Zero Recoil)",
-        Description = "กล้องและเป้าเล็งนิ่งสนิท ไร้แรงกระตุก/ดีดเวลายิง",
-        Default = Hub.Settings.NoRecoil
-    })
-    NoRecoilToggle:OnChanged(function(v)
-        Hub.Settings.NoRecoil = v
-        pcall(ApplyWeaponMods)
-    end)
-
-    local NoSpreadToggle = Tabs.Combat:AddToggle("NoSpreadToggle", {
-        Title = "ปืนยิงตรง 100% (Zero Spread)",
-        Description = "กระสุนพุ่งเป็นเส้นตรงจุดเดียว ไม่บานออก",
-        Default = Hub.Settings.NoSpread
-    })
-    NoSpreadToggle:OnChanged(function(v)
-        Hub.Settings.NoSpread = v
-        pcall(ApplyWeaponMods)
-    end)
-
-    local InfiniteAmmoToggle = Tabs.Combat:AddToggle("InfiniteAmmoToggle", {
-        Title = "กระสุนไม่จำกัด (Infinite Ammo)",
-        Description = "ยิงกระสุนได้เรื่อยๆ โดยไม่จำกัดจำนวนนัด",
-        Default = Hub.Settings.InfiniteAmmo
-    })
-    InfiniteAmmoToggle:OnChanged(function(v)
-        Hub.Settings.InfiniteAmmo = v
-        pcall(ApplyWeaponMods)
-    end)
-
-    local FastReloadToggle = Tabs.Combat:AddToggle("FastReloadToggle", {
-        Title = "รีโหลดไวทันที (Fast Reload)",
-        Description = "ลดเวลารีโหลดกระสุนเหลือ 0.05 วินาที",
-        Default = Hub.Settings.FastReload
-    })
-    FastReloadToggle:OnChanged(function(v)
-        Hub.Settings.FastReload = v
-        pcall(ApplyWeaponMods)
-    end)
-
-    local FastEquipToggle = Tabs.Combat:AddToggle("FastEquipToggle", {
-        Title = "ชักปืนไว (Fast Equip)",
-        Description = "สลับปืนพร้อมยิงทันที ไม่ติดคูลดาวน์สลับปืน",
-        Default = Hub.Settings.FastEquip
-    })
-    FastEquipToggle:OnChanged(function(v)
-        Hub.Settings.FastEquip = v
-        pcall(ApplyWeaponMods)
-    end)
-
-    local AlwaysShootToggle = Tabs.Combat:AddToggle("AlwaysShootToggle", {
-        Title = "ยิงขณะกลิ้งตัว/เคลื่อนที่ (Always Shoot)",
-        Description = "ปลดล็อกให้ลั่นไกได้ตลอดเวลา แม้จะอยู่ในท่ากลิ้งตัวหรือวิ่ง",
-        Default = Hub.Settings.AlwaysShoot
-    })
-    AlwaysShootToggle:OnChanged(function(v)
-        Hub.Settings.AlwaysShoot = v
     end)
 
     -- ================================================
@@ -5378,68 +5039,27 @@ local function InitUI()
     -- ================================================
     -- 👤 CHARACTER TAB (หมวดตัวละคร)
     -- ================================================
-    Tabs.Character:AddSection("การแสดงผลตัวละคร (Identity & Display)", "Left")
-
-    local HideNameToggle = Tabs.Character:AddToggle("HideNameToggle", {
-        Title = "ปิดชื่อบนหัว (Hide Overhead Name)",
-        Description = "ซ่อนชื่อและแท็กแก๊งบนหัวตัวละครของเรา ไม่ให้คนอื่นเห็นหรืออัดคลิปติดชื่อ",
-        Default = Hub.Settings.HideCharacterName
-    })
-    HideNameToggle:OnChanged(function(v)
-        SetHideCharacterName(v)
-    end)
-
-    Tabs.Character:AddSection("เกิดใหม่อัตโนมัติ & รีเซ็ตด่วน (Auto Respawn & Fast Reset)")
-
-    local AutoRespawnToggle = Tabs.Character:AddToggle("AutoRespawnToggle", {
-        Title = "เกิดใหม่อัตโนมัติ (Auto Respawn)",
-        Description = "กดปุ่ม X หรือเมื่อถูกยิงล้มคลาน/เลือดหมด จะเกิดใหม่และรีเซ็ตทันทีไม่ต้องรอคูลดาวน์",
-        Default = Hub.Settings.AutoRespawn
-    })
-    AutoRespawnToggle:OnChanged(function(v)
-        Hub.Settings.AutoRespawn = v
-    end)
-
-    local RespawnKeybind = Tabs.Character:AddKeybind("RespawnKeybind", {
-        Title = "ปุ่มเกิดใหม่ (Respawn Key)",
-        Default = Hub.Settings.RespawnKey,
-        Callback = function(key)
-            Hub.Settings.RespawnKey = key
-        end
-    })
-
-    Tabs.Character:AddButton({
-        Title = "กดเกิดใหม่ทันที (Force Respawn Now)",
-        Description = "รีเซ็ตตัวละครและข้ามคูลดาวน์เกิดใหม่ทันที 1 ครั้ง",
-        Callback = function()
-            if Hub.ForceRespawnPlayer then
-                Hub.ForceRespawnPlayer()
-            end
-        end
-    })
-
-    Tabs.Character:AddSection("ค่าสถานะตัวละคร (Character Status)")
+    Tabs.Character:AddSection("ค่าสถานะตัวละคร (Character Status)", "Left")
 
     local InfStaminaToggle = Tabs.Character:AddToggle("InfStaminaToggle", {
         Title = "สเตมิน่าไม่จำกัด (Infinite Stamina)",
-        Description = "วิ่งได้ตลอดเวลา ไม่เหนื่อย ไม่หมดแรง ล็อค Stamina เต็ม 100%",
+        Description = "วิ่งได้ต่อเนื่องโดยไม่เหนื่อย (ทำงานเฉพาะฝั่ง Client)",
         Default = Hub.Settings.InfiniteStamina
     })
     InfStaminaToggle:OnChanged(function(v)
         Hub.Settings.InfiniteStamina = v
     end)
 
-    Tabs.Character:AddSection("ระบบป้องกันการหลุด (Anti-AFK Protection)")
+    Tabs.Character:AddSection("ระบบป้องกันการหลุด (Clean Anti-AFK)", "Right")
 
     local AntiAFKToggle = Tabs.Character:AddToggle("AntiAFKToggle", {
         Title = "ป้องกันถูกเตะ (Anti-AFK)",
-        Description = "ป้องกันตัวเกมเตะหลุดเมื่อไม่ได้ขยับเมาส์เกิน 20 นาที ทำงานอัตโนมัติแม้พับจอหรือเล่นหน้าต่างอื่น",
+        Description = "จำลองการขยับผ่าน VirtualUser ป้องกันหลุดเมื่อพับจอ",
         Default = Hub.Settings.AntiAFK
     })
     AntiAFKToggle:OnChanged(function(v)
         Hub.Settings.AntiAFK = v
         if v then
-            DisableNativeIdled()
             pcall(function()
                 VirtualUser:CaptureController()
                 VirtualUser:ClickButton2(Vector2.zero)
@@ -5450,65 +5070,106 @@ local function InitUI()
     -- ================================================
     -- 🌾 FARM & WORLD TAB (หมวดฟาร์ม & โลก)
     -- ================================================
-    Tabs.World:AddSection("เล็งและยิงบอท Hood อัตโนมัติ (Auto Aim & Shoot Hood NPCs)")
+    Tabs.World:AddSection("ฟาร์มบอท Hood แบบเนียน (Stealth Hood Farm)", "Left")
 
-    local HoodKillAuraToggle = Tabs.World:AddToggle("HoodKillAuraToggle", {
-        Title = "ยิงบอท Hood ออโต้ (Hood Kill Aura)",
-        Description = "เล็งหัวและยิงบอท Hood ทั้งหมดในจุดฟาร์มอัตโนมัติ วนลูปเกิดใหม่ก็ยิง + เก็บเงินด่วน",
-        Default = (Hub.Settings.HoodKillAura ~= nil and Hub.Settings.HoodKillAura) or Hub.Settings.ZombieKillAura
+    local HoodFarmToggle = Tabs.World:AddToggle("HoodFarmToggle", {
+        Title = "เปิดออโต้ฟาร์มบอท Hood (Stealth Farm)",
+        Description = "หันกล้องเล็งเนียน 70/30 + ยิงจริงตามระบบเกม (ไม่วาร์ป/ไม่ทะลุกำแพง)",
+        Default = Hub.Settings.HoodFarm
     })
-    HoodKillAuraToggle:OnChanged(function(v)
-        Hub.Settings.HoodKillAura = v
-        Hub.Settings.ZombieKillAura = v
-        if v then
-            task.spawn(function()
-                EnsureWeaponEquipped()
-                if Controls then
-                    pcall(function() Controls.Press("Aim", true) end)
-                end
-                if ClientState then
-                    ClientState.Aiming = true
-                end
-            end)
-        else
-            if Controls then
-                pcall(function()
-                    Controls.Press("Fire", false)
-                    Controls.Press("Aim", false)
-                end)
-            end
-            if ClientState then
-                ClientState.Aiming = false
-            end
+    HoodFarmToggle:OnChanged(function(v)
+        Hub.Settings.HoodFarm = v
+        if not v and Hub._ReleaseFarmInputs then
+            pcall(Hub._ReleaseFarmInputs)
         end
     end)
 
-    local HoodWallCheckToggle = Tabs.World:AddToggle("HoodWallCheckToggle", {
-        Title = "ตรวจสิ่งกีดขวาง (Wall Check)",
-        Description = "ไม่ยิงสิ่งกีดขวาง รอให้บอท Hood เดินออกมาในที่โล่งก่อนค่อยยิง (ประหยัดกระสุน)",
-        Default = (Hub.Settings.HoodWallCheck ~= nil and Hub.Settings.HoodWallCheck) or Hub.Settings.ZombieWallCheck
+    local HoodFarmAutoAimToggle = Tabs.World:AddToggle("HoodFarmAutoAimToggle", {
+        Title = "หันกล้องเล็งเนียน (Smooth Camera Aim)",
+        Description = "หันมุมมองไปหาบอทที่เห็นแบบนุ่มนวล ไม่มีจังหวะกระชากมุมกล้อง",
+        Default = Hub.Settings.HoodFarmAutoAim
     })
-    HoodWallCheckToggle:OnChanged(function(v)
-        Hub.Settings.HoodWallCheck = v
-        Hub.Settings.ZombieWallCheck = v
+    HoodFarmAutoAimToggle:OnChanged(function(v)
+        Hub.Settings.HoodFarmAutoAim = v
     end)
 
-    local HoodKillAuraDistSlider = Tabs.World:AddSlider("HoodKillAuraDistSlider", {
-        Title = "ระยะตรวจจับบอท (Range)",
-        Description = "ระยะสแกน เล็ง และสังหารบอท Hood รอบตัว (แนะนำ 250 studs)",
-        Min = 50,
-        Max = 400,
-        Default = Hub.Settings.HoodKillAuraRange or Hub.Settings.ZombieKillAuraRange,
+    local HoodFarmAutoShootToggle = Tabs.World:AddToggle("HoodFarmAutoShootToggle", {
+        Title = "ยิงอัตโนมัติตามจังหวะปืน (Native Trigger)",
+        Description = "กดเล็ง/ยิงและรีโหลดผ่านปุ่มเกมจริง เมื่อเป้าเข้าศูนย์",
+        Default = Hub.Settings.HoodFarmAutoShoot
+    })
+    HoodFarmAutoShootToggle:OnChanged(function(v)
+        Hub.Settings.HoodFarmAutoShoot = v
+        if not v and Hub._ReleaseFarmInputs then
+            pcall(Hub._ReleaseFarmInputs)
+        end
+    end)
+
+    local HoodFarmAutoLootToggle = Tabs.World:AddToggle("HoodFarmAutoLootToggle", {
+        Title = "เก็บศพอัตโนมัติเมื่ออยู่ใกล้ (Safe Auto Loot)",
+        Description = "เก็บเงินจากศพเมื่อเดินเข้าใกล้ในระยะจริงของเกมเท่านั้น (HoodLootNear)",
+        Default = Hub.Settings.HoodFarmAutoLoot
+    })
+    HoodFarmAutoLootToggle:OnChanged(function(v)
+        Hub.Settings.HoodFarmAutoLoot = v
+    end)
+
+    local HoodFarmAutoEquipToggle = Tabs.World:AddToggle("HoodFarmAutoEquipToggle", {
+        Title = "หยิบปืนอัตโนมัติ (Auto Equip Weapon)",
+        Description = "สลับถือปืนจากกระเป๋าให้อัตโนมัติถ้ายังถือมือเปล่า",
+        Default = Hub.Settings.HoodFarmAutoEquip
+    })
+    HoodFarmAutoEquipToggle:OnChanged(function(v)
+        Hub.Settings.HoodFarmAutoEquip = v
+    end)
+
+    local HoodFarmWaitOutsideToggle = Tabs.World:AddToggle("HoodFarmWaitOutsideToggle", {
+        Title = "รอให้เดินออกนอกอาคารก่อน (Wait Outside Building)",
+        Description = "ไม่ยิงบอทที่เพิ่งเกิดหรือยังอยู่ในอาคาร (เช็คจากพื้นที่ FarmNav)",
+        Default = (Hub.Settings.HoodFarmWaitOutside ~= false)
+    })
+    HoodFarmWaitOutsideToggle:OnChanged(function(v)
+        Hub.Settings.HoodFarmWaitOutside = v
+    end)
+
+    local HoodFarmWaitStillToggle = Tabs.World:AddToggle("HoodFarmWaitStillToggle", {
+        Title = "รอให้หยุดนิ่งก่อนค่อยยิง (Wait Until Stopped)",
+        Description = "รอให้บอทเดินออกมาถึงจุดและหยุดนิ่งสนิทก่อนจึงเปิดฉากยิง",
+        Default = (Hub.Settings.HoodFarmWaitStill ~= false)
+    })
+    HoodFarmWaitStillToggle:OnChanged(function(v)
+        Hub.Settings.HoodFarmWaitStill = v
+    end)
+
+    local HoodFarmRangeSlider = Tabs.World:AddSlider("HoodFarmRangeSlider", {
+        Title = "ระยะค้นหาบอท (Studs)",
+        Description = "แนะนำ 80-140 Studs ให้เหมาะกับจุดฟาร์ม",
+        Default = math.clamp(tonumber(Hub.Settings.HoodFarmRange) or 120, 40, 165),
+        Min = 40,
+        Max = 165,
         Rounding = 0
     })
-    HoodKillAuraDistSlider:OnChanged(function(v)
-        Hub.Settings.HoodKillAuraRange = v
-        Hub.Settings.ZombieKillAuraRange = v
+    HoodFarmRangeSlider:OnChanged(function(v)
+        Hub.Settings.HoodFarmRange = math.clamp(tonumber(v) or 120, 40, 165)
     end)
+
+    local HoodFarmSmoothSlider = Tabs.World:AddSlider("HoodFarmSmoothSlider", {
+        Title = "ความเร็ว/ความเนียนการหันกล้อง (Smoothness)",
+        Description = "ค่าน้อย = หันช้าเนียน / ค่ามาก = หันไวขึ้น (แนะนำ 12-16)",
+        Default = math.clamp(tonumber(Hub.Settings.HoodFarmSmooth) or 14, 6, 24),
+        Min = 6,
+        Max = 24,
+        Rounding = 0
+    })
+    HoodFarmSmoothSlider:OnChanged(function(v)
+        Hub.Settings.HoodFarmSmooth = math.clamp(tonumber(v) or 14, 6, 24)
+    end)
+
+    Tabs.World:AddSection("มองทะลุบอท (NPC Visual ESP)", "Right")
 
     local HoodESPToggle = Tabs.World:AddToggle("HoodESPToggle", {
         Title = "มองทะลุบอท Hood (Hood NPC ESP)",
-        Description = "แสดงชื่อ ระยะ และหลอดเลือดบอท Hood แบบ Real-time",
+        Description = "แสดงชื่อ ระยะ และหลอดเลือดบอท Hood แบบ Real-time (อ่านอย่างเดียว)",
         Default = (Hub.Settings.HoodESP ~= nil and Hub.Settings.HoodESP) or Hub.Settings.ZombieESP
     })
     HoodESPToggle:OnChanged(function(v)
@@ -5516,11 +5177,11 @@ local function InitUI()
         Hub.Settings.ZombieESP = v
     end)
 
-    Tabs.World:AddSection("ระบบฝากเงินด่วน (Quick Banking)")
+    Tabs.World:AddSection("ระบบฝากเงินด่วน (Quick Banking)", "Right")
 
     Tabs.World:AddButton({
         Title = "ฝากเงินสดทั้งหมดเข้าตู้ ATM (Deposit All Cash)",
-        Description = "นำเงินสดทั้งหมดในตัวฝากเข้าบัญชีธนาคารผ่านระบบ ATM ทันที",
+        Description = "นำเงินสดทั้งหมดในตัวฝากเข้าบัญชีธนาคารผ่านระบบ ATM (กดเมื่ออยู่ใกล้ตู้)",
         Callback = function()
             local money = tonumber(LocalPlayer:GetAttribute("Money")) or 0
             if money > 0 and Remotes and Remotes:FindFirstChild("ATM") then
@@ -5537,21 +5198,6 @@ local function InitUI()
             end
         end
     })
-
-
-    Tabs.World:AddSection("ระบบสุ่มของและร้านค้า (Fast Skip Gacha and Shop Roll)")
-
-    local AutoSkipGachaToggle = Tabs.World:AddToggle("AutoSkipGachaToggle", {
-        Title = "ข้ามอนิเมชั่นสุ่ม (Skip Gacha/Roll)",
-        Description = "ข้ามอนิเมชั่นสุ่มปืน เปิดกล่องเคส และร้านค้าทันที ไม่ต้องรอดู 5.5 วินาที ได้รับไอเทมทันที",
-        Default = Hub.Settings.AutoSkipGacha
-    })
-    AutoSkipGachaToggle:OnChanged(function(v)
-        Hub.Settings.AutoSkipGacha = v
-        if v and Hub.EnforceFastSkip then
-            Hub.EnforceFastSkip()
-        end
-    end)
 
 
     -- ================================================
@@ -5646,8 +5292,8 @@ local function InitUI()
                     {
                         Title = "ยืนยันการปิด (Unload)",
                         Callback = function()
-                            if genv.UrbanReload_Cleanup then
-                                genv.UrbanReload_Cleanup()
+                            if type(genv[_gk.cl]) == "function" then
+                                genv[_gk.cl]()
                             end
                             pcall(function() Window:Unload() end)
                         end
@@ -5658,22 +5304,21 @@ local function InitUI()
         end
     })
 
-    pcall(ApplyWeaponMods)
     Window:SelectTab(1)
     Fluent:Notify({
-        Title = "KrakenHub โหลดสำเร็จ!",
-        Content = "Urban Reload (ภาษาไทย) พร้อมใช้งานแล้ว!\nแตะปุ่มโลโก้ หรือกด Right Control เพื่อเปิด/ปิดเมนู",
-        Duration = 5
+        Title = "KrakenHub",
+        Content = "รันสคริปต์ติดแล้ว พร้อมใช้งาน!",
+        Duration = 3
     })
 end
 
 -- ==============================================================
 -- 🧹 14. CLEANUP HANDLER
 -- ==============================================================
-genv.UrbanReload_Cleanup = function()
+genv[_gk.cl] = function()
     Hub.Running = false
+    genv[_gk.fh] = nil
 
-    -- Remove UI & Toggle Button
     if Hub.ToggleButtonGui then
         pcall(function() Hub.ToggleButtonGui:Destroy() end)
     end
@@ -5681,62 +5326,25 @@ genv.UrbanReload_Cleanup = function()
         pcall(function() Hub.Window:Unload() end)
     end
 
-    -- Disconnect all loops
     for _, conn in pairs(Hub.Connections) do
         pcall(function() conn:Disconnect() end)
     end
     pcall(function() RunService:UnbindFromRenderStep("KrakenESP") end)
-    pcall(function()
-        if AimWarnDrawings then
-            if AimWarnDrawings.Text then AimWarnDrawings.Text:Remove() end
-            if AimWarnDrawings.Tracer then AimWarnDrawings.Tracer:Remove() end
-        end
-    end)
+    pcall(function() RunService:UnbindFromRenderStep("KrakenHoodAim") end)
+    if Hub._ReleaseFarmInputs then
+        pcall(Hub._ReleaseFarmInputs)
+    end
 
-    -- Remove FOV Circles
-    -- Clear ESP
     for player in pairs(Hub.ESP) do
         RemovePlayerESP(player)
     end
     ClearSafeESP()
 
-    -- Restore Hood NPC Heads to natural size
-    local enemyFolders = {}
-    local hl = Workspace:FindFirstChild("HoodLocal")
-    if hl then table.insert(enemyFolders, hl) end
-    local zf = Workspace:FindFirstChild("Zombies")
-    if zf then table.insert(enemyFolders, zf) end
-
-    local naturalSize = Vector3.new(0.792705, 1.214349, 0.902806)
-    for _, folder in ipairs(enemyFolders) do
-        for _, z in ipairs(folder:GetChildren()) do
-            if IsEnemyNPC(z) then
-                local head = z:FindFirstChild("Head")
-                if head and head:IsA("BasePart") then
-                    head.Size = naturalSize
-                end
-                local bb = head and (head:FindFirstChild("KrakenHoodESP") or head:FindFirstChild("KrakenZombieESP"))
-                if bb then pcall(function() bb:Destroy() end) end
-            end
-        end
-        for _, desc in ipairs(folder:GetDescendants()) do
-            if desc:IsA("BillboardGui") and (desc.Name == "KrakenHoodESP" or desc.Name == "KrakenZombieESP") then
-                pcall(function() desc:Destroy() end)
-            end
-        end
-    end
-
     if HoodESPStorage then
-        for model, bb in pairs(HoodESPStorage) do
+        for _, bb in pairs(HoodESPStorage) do
             pcall(function() bb:Destroy() end)
         end
         table.clear(HoodESPStorage)
-    end
-    if ZombieESPStorage and ZombieESPStorage ~= HoodESPStorage then
-        for model, bb in pairs(ZombieESPStorage) do
-            pcall(function() bb:Destroy() end)
-        end
-        table.clear(ZombieESPStorage)
     end
     LiveNpcTable = nil
 
@@ -5744,15 +5352,6 @@ genv.UrbanReload_Cleanup = function()
         pcall(function() Hub.SilentAimFOVCircle:Remove() end)
         Hub.SilentAimFOVCircle = nil
     end
-    if Hub.TargetTracerLine then
-        pcall(function() Hub.TargetTracerLine:Remove() end)
-        Hub.TargetTracerLine = nil
-    end
-    pcall(function() RunService:UnbindFromRenderStep("KrakenTargetLock") end)
-    if ApplyNametagVisibility then
-        pcall(ApplyNametagVisibility, false)
-    end
-    print("[KrakenHub] Urban Reload Script cleanly unloaded.")
 end
 
 -- ==============================================================
@@ -5762,7 +5361,7 @@ Hub.InitUI = InitUI
 task.spawn(function()
     local ok, err = pcall(InitUI)
     if ok then
-        print("[KrakenHub] รันสคริปต์ติดเรียบร้อย")
+        print("[KrakenHub] Urban Reload Stealth loaded.")
     else
         warn("[KrakenHub] Init error: " .. tostring(err))
         pcall(function()
@@ -5792,7 +5391,7 @@ task.spawn(function()
                 title.Size = UDim2.new(1, -20, 0, 24)
                 title.Position = UDim2.new(0, 10, 0, 8)
                 title.BackgroundTransparency = 1
-                title.Text = "⚠️ KrakenHub Mobile - พบข้อผิดพลาด"
+                title.Text = "⚠️ KrakenHub - พบข้อผิดพลาด"
                 title.TextColor3 = Color3.fromRGB(255, 90, 90)
                 title.Font = Enum.Font.GothamBold
                 title.TextSize = 13
@@ -5839,7 +5438,6 @@ end)
 
 -- ==============================================================
 -- 📦 CASES MENU AUTO-OPTIMIZER (Anti-Lag / Anti-Stencil Thrash)
--- Relieves GPU Swapchain Present stalls when viewing 37+ ViewportFrames
 -- ==============================================================
 task.spawn(function()
     local playerGui = LocalPlayer:WaitForChild("PlayerGui", 10)
@@ -5851,12 +5449,11 @@ task.spawn(function()
 
     Hub._CasesOpen = false
 
-    while Hub.Running and genv._UrbanReloadScriptId == SCRIPT_ID do
+    while Hub.Running and genv[_gk.sk] == SCRIPT_ID do
         local isOpen = casesGui.Enabled and menu.Visible
         if isOpen ~= Hub._CasesOpen then
             Hub._CasesOpen = isOpen
             if isOpen then
-                -- Disable all Chams highlights while Cases UI is open to save GPU swapchain
                 for _, obj in pairs(Hub.ESP) do
                     if obj.Highlight and obj.Highlight.Enabled then
                         obj.Highlight.Enabled = false
@@ -5872,195 +5469,6 @@ task.spawn(function()
         task.wait(0.2)
     end
 end)
-
-
--- ==============================================================
--- ⚡ FAST SKIP GACHA & SHOP ROLLS ENGINE (Zero-Lag / Pure Event-Driven)
--- Completely removes wait times / spinning animations in shops & crates
--- Optimized: Zero GC scans, cached module bypass, pure Signal events
--- ==============================================================
-local function InitFastSkipEngine()
-    -- 1. Apply ReplicatedStorage.RollSkip Gamepass Bypass (Runs once, cached in memory)
-    local _rollSkipBypassed = false
-    local function ApplyRollSkipBypass()
-        if _rollSkipBypassed then return end
-        local rsModule = ReplicatedStorage:FindFirstChild("RollSkip")
-        if rsModule then
-            local ok, rs = pcall(require, rsModule)
-            if ok and typeof(rs) == "table" then
-                _rollSkipBypassed = true
-                rs.Owned = function() return true end
-                rs.Request = function(cb)
-                    if typeof(cb) == "function" then
-                        cb()
-                    end
-                end
-            end
-        end
-    end
-    pcall(ApplyRollSkipBypass)
-
-    -- 2. Fast Skip Trigger on UI Elements
-    local function TriggerButton(btn)
-        if not btn or not btn:IsA("GuiButton") then return false end
-        pcall(function()
-            if typeof(firesignal) == "function" then
-                if btn:FindFirstChild("Activated") or typeof(btn.Activated) == "RBXScriptSignal" then
-                    firesignal(btn.Activated)
-                end
-                if btn:FindFirstChild("MouseButton1Click") or typeof(btn.MouseButton1Click) == "RBXScriptSignal" then
-                    firesignal(btn.MouseButton1Click)
-                end
-            end
-        end)
-        return true
-    end
-
-    local function CheckAndSkipCases()
-        if not Hub.Settings.AutoSkipGacha then return end
-
-        local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
-        if not playerGui then return end
-
-        -- Vector A: CasesFX (Weapon / Car Case Open Animation)
-        local casesFX = playerGui:FindFirstChild("CasesFX")
-        if casesFX then
-            local weapon = casesFX:FindFirstChild("Weapon")
-            if weapon and weapon.Visible then
-                local skip = weapon:FindFirstChild("Skip")
-                if skip then
-                    local price = skip:FindFirstChild("Price")
-                    if price and price.Visible then price.Visible = false end
-                    TriggerButton(skip)
-                end
-            end
-            local car = casesFX:FindFirstChild("Car")
-            if car and car.Visible then
-                local skip = car:FindFirstChild("Skip")
-                if skip then
-                    local price = skip:FindFirstChild("Price")
-                    if price and price.Visible then price.Visible = false end
-                    TriggerButton(skip)
-                end
-            end
-        end
-
-        -- Vector B: Cases.Garage.Roll (Car Garage Roll)
-        local cases = playerGui:FindFirstChild("Cases")
-        if cases then
-            local garage = cases:FindFirstChild("Garage")
-            if garage then
-                local roll = garage:FindFirstChild("Roll")
-                if roll and roll.Visible then
-                    local skip = roll:FindFirstChild("Skip")
-                    if skip then
-                        local price = skip:FindFirstChild("Price")
-                        if price and price.Visible then price.Visible = false end
-                        TriggerButton(skip)
-                    end
-                end
-            end
-        end
-
-        -- Vector C: GachaUI (Tool / Mystery Box / Gun Gacha)
-        local gachaUI = playerGui:FindFirstChild("GachaUI")
-        if gachaUI then
-            local window = gachaUI:FindFirstChild("Window")
-            if window and window.Visible then
-                local skip = window:FindFirstChild("Skip")
-                if skip then
-                    if not skip.Visible then
-                        skip.Visible = true
-                    end
-                    TriggerButton(skip)
-                end
-            end
-        end
-    end
-    Hub.EnforceFastSkip = CheckAndSkipCases
-
-    -- 3. Debounced trigger to eliminate micro-stutter
-    local _lastSkipTick = 0
-    local function SafeSkip()
-        local now = os.clock()
-        if now - _lastSkipTick < 0.1 then return end
-        _lastSkipTick = now
-        CheckAndSkipCases()
-    end
-
-    -- 4. Purely Event-Driven Listeners (Zero CPU usage when idle)
-    task.spawn(function()
-        local playerGui = LocalPlayer:WaitForChild("PlayerGui", 10)
-        if not playerGui then return end
-
-        local function WatchGui(gui)
-            if not gui then return end
-            if gui.Name == "CasesFX" then
-                local function BindElem(elem)
-                    if elem and (elem.Name == "Weapon" or elem.Name == "Car") then
-                        elem:GetPropertyChangedSignal("Visible"):Connect(function()
-                            if elem.Visible and Hub.Settings.AutoSkipGacha then
-                                SafeSkip()
-                            end
-                        end)
-                    end
-                end
-                for _, ch in ipairs(gui:GetChildren()) do BindElem(ch) end
-                gui.ChildAdded:Connect(BindElem)
-            end
-            if gui.Name == "Cases" then
-                local garage = gui:FindFirstChild("Garage")
-                if garage then
-                    local roll = garage:FindFirstChild("Roll")
-                    if roll then
-                        roll:GetPropertyChangedSignal("Visible"):Connect(function()
-                            if roll.Visible and Hub.Settings.AutoSkipGacha then
-                                SafeSkip()
-                            end
-                        end)
-                    end
-                end
-            end
-            if gui.Name == "GachaUI" then
-                local window = gui:WaitForChild("Window", 5)
-                if window then
-                    local skip = window:WaitForChild("Skip", 5)
-                    if skip then
-                        skip:GetPropertyChangedSignal("Visible"):Connect(function()
-                            if not skip.Visible and Hub.Settings.AutoSkipGacha then
-                                skip.Visible = true
-                            end
-                        end)
-                    end
-                    window:GetPropertyChangedSignal("Visible"):Connect(function()
-                        if window.Visible and Hub.Settings.AutoSkipGacha then
-                            SafeSkip()
-                        end
-                    end)
-                end
-            end
-        end
-
-        for _, g in ipairs(playerGui:GetChildren()) do
-            WatchGui(g)
-        end
-        playerGui.ChildAdded:Connect(WatchGui)
-    end)
-
-    -- 5. Very relaxed backup heartbeat (1 Hz only - zero CPU impact)
-    task.spawn(function()
-        while Hub.Running and genv._UrbanReloadScriptId == SCRIPT_ID do
-            if not _rollSkipBypassed then
-                ApplyRollSkipBypass()
-            end
-            if Hub.Settings.AutoSkipGacha then
-                CheckAndSkipCases()
-            end
-            task.wait(1.0)
-        end
-    end)
-end
-pcall(InitFastSkipEngine)
 
 
 
